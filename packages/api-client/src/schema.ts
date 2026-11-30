@@ -653,7 +653,7 @@ export interface paths {
          * Create a deployment
          * @description Create a deployment hosted by Argos, or report one hosted elsewhere.
          *
-         *     With `files`, Argos returns signed upload URLs for the files it doesn't already store. Files already present (matched by content hash) are reused and omitted from `uploadFiles`. Finalize the deployment once they are uploaded.
+         *     With `files`, Argos returns a signed upload for each file it doesn't already store. Files already present (matched by content hash) are reused and omitted from `uploadFiles`. Finalize the deployment once they are uploaded.
          *
          *     With `url`, the deployment is ready at once and `uploadFiles` is empty.
          *
@@ -6696,7 +6696,19 @@ export interface operations {
                         uploadFiles: {
                             path: string;
                             hash: string;
-                            /** Format: uri */
+                            /**
+                             * Format: uri
+                             * @description Upload the file with a `multipart/form-data` POST to this URL: `fields` first, then the file in a `file` field. S3 refuses a file whose content doesn't hash to `hash`.
+                             */
+                            postUrl: string;
+                            fields: {
+                                [key: string]: string;
+                            };
+                            /**
+                             * Format: uri
+                             * @deprecated
+                             * @description Deprecated. Use `postUrl` and `fields` instead.
+                             */
                             uploadUrl: string;
                         }[];
                     };
