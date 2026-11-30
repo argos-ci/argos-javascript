@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.10.4](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%407.10.3...%40argos-ci%2Fplaywright%407.10.4) (2026-11-30)
+
+**Note:** Version bump only for package @argos-ci/playwright
+
+
+
+
+
 ## [7.10.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%407.10.2...%40argos-ci%2Fplaywright%407.10.3) (2026-11-26)
 
 **Note:** Version bump only for package @argos-ci/playwright

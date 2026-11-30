@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.10.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%406.10.0...%40argos-ci%2Fcore%406.10.1) (2026-11-30)
+
+### Bug Fixes
+
+* **core:** upload deployment files with a checksum-bound POST ([57e4df2](https://github.com/argos-ci/argos-javascript/commit/57e4df27176919650296762e2a53a81ae021d65f))
+
+### Performance Improvements
+
+* **core:** stream uploaded files from disk ([c51eb94](https://github.com/argos-ci/argos-javascript/commit/c51eb94d58c1e99344a054fe227bad780ce6e1e1))
+
+
 # [6.10.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%406.9.3...%40argos-ci%2Fcore%406.10.0) (2026-11-26)
 
 ### Features
