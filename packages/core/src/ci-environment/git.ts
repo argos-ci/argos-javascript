@@ -425,3 +425,46 @@ function readCommitParents(sha: string): string[] | null {
     return null;
   }
 }
+
+/**
+ * Read the title (the first line of the message) and the author name of a
+ * commit from the local history. Returns `null` when the commit is not
+ * available locally: it is never fetched, since Argos can read it from the
+ * repository instead.
+ */
+export function readCommitDetails(
+  sha: string,
+): { title: string; authorName: string | null } | null {
+  try {
+    const raw = execFileSync(
+      "git",
+      [
+        "log",
+        "-1",
+        // With `log.showSignature`, git prints the signature check before the
+        // formatted output.
+        "--no-show-signature",
+        // The raw message rather than `%s`, which joins the lines of the first
+        // paragraph: Argos keeps the first line when it reads the commit
+        // itself.
+        "--format=%an%x00%B",
+        "--end-of-options",
+        sha,
+        "--",
+      ],
+      {
+        stdio: ["ignore", "pipe", "pipe"],
+        // A partial clone fetches a missing object from origin.
+        env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
+      },
+    );
+    const output = raw.toString();
+    const separatorIndex = output.indexOf("\0");
+    const authorName = output.slice(0, separatorIndex);
+    const [title = ""] = output.slice(separatorIndex + 1).split("\n", 1);
+    return { title, authorName: authorName || null };
+  } catch (error) {
+    debug(`Failed to read the details of ${sha}`, getGitErrorOutput(error));
+    return null;
+  }
+}

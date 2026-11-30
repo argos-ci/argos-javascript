@@ -1,15 +1,19 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import createDebug from "debug";
 import { join } from "node:path";
 import { upload } from "./upload";
-import { getMergeBaseCommitSha, listAncestorCommits } from "./ci-environment";
+import {
+  getMergeBaseCommitSha,
+  listAncestorCommits,
+  readCommitDetails,
+} from "./ci-environment";
 import type * as CiEnvironment from "./ci-environment";
 import { createBuildRequests } from "../mocks/handlers/createBuild";
 import { server, setupMockServer } from "../mocks/server";
 import { http, HttpResponse } from "msw";
 
-// Spied rather than replaced: only the baseline test stubs them, everything
-// else keeps the real git helpers (never reached while the project has remote
+// Spied rather than replaced: only the baseline and commit details tests stub
+// them, everything else keeps the real git helpers (never reached while the project has remote
 // content access, as the default mock answers).
 vi.mock("./ci-environment", async (importOriginal) => {
   const original = await importOriginal<typeof CiEnvironment>();
@@ -17,6 +21,7 @@ vi.mock("./ci-environment", async (importOriginal) => {
     ...original,
     getMergeBaseCommitSha: vi.fn(original.getMergeBaseCommitSha),
     listAncestorCommits: vi.fn(original.listAncestorCommits),
+    readCommitDetails: vi.fn(original.readCommitDetails),
   };
 });
 
@@ -470,6 +475,65 @@ describe("#upload", () => {
         expect(createBuildRequests).toHaveLength(1);
         expect(createBuildRequests[0]).not.toHaveProperty("project");
       })();
+    });
+  });
+
+  describe("commit details", () => {
+    const commit = "f16f980bd17cccfa93a1ae7766727e67950773d0";
+    const prHeadCommit = "0b2c4b3f5e8d4a6c9e1f7a3b5d8c2e4f6a9b1c3d";
+    const details = { title: "feat: add a button", authorName: "Ada Lovelace" };
+
+    beforeEach(() => {
+      // The CI running the tests would otherwise provide a pull request head.
+      vi.stubEnv("GITHUB_ACTIONS", "");
+      createBuildRequests.length = 0;
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.mocked(readCommitDetails).mockReset();
+    });
+
+    function uploadFixture() {
+      return upload({
+        branch: "feature",
+        apiBaseUrl: "https://api.argos-ci.dev",
+        root: join(__dirname, "../../../__fixtures__/screenshots"),
+        commit,
+        token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
+      });
+    }
+
+    it.each([
+      {
+        name: "the pull request head",
+        prHead: prHeadCommit,
+        sha: prHeadCommit,
+      },
+      {
+        name: "the commit without a pull request head",
+        prHead: "",
+        sha: commit,
+      },
+    ])("describes $name", async ({ prHead, sha }) => {
+      vi.stubEnv("ARGOS_PR_HEAD_COMMIT", prHead);
+      vi.mocked(readCommitDetails).mockReturnValue(details);
+
+      await uploadFixture();
+
+      expect(readCommitDetails).toHaveBeenCalledWith(sha);
+      expect(createBuildRequests).toEqual([
+        expect.objectContaining({ commitDetails: { sha, ...details } }),
+      ]);
+    });
+
+    it("sends no details when the commit is not available locally", async () => {
+      vi.mocked(readCommitDetails).mockReturnValue(null);
+
+      await uploadFixture();
+
+      expect(createBuildRequests).toHaveLength(1);
+      expect(createBuildRequests[0]).not.toHaveProperty("commitDetails");
     });
   });
 });

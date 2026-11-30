@@ -12,6 +12,11 @@ type CreateBuildRequestBody = {
   parallelNonce?: string | null;
   mergeQueue?: boolean | null;
   mergeQueuePrNumbers?: number[] | null;
+  commitDetails?: {
+    sha: string;
+    title: string;
+    authorName?: string | null;
+  } | null;
 };
 type CreateBuildResponseBody = {
   build: {
