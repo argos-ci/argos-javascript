@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { debug, debugTime, debugTimeEnd } from "./debug";
+import { chunk } from "./util/chunk";
 
-interface PresignedPostUploadInput {
+/** Files uploaded to S3 at once. */
+const UPLOAD_CHUNK_SIZE = 10;
+
+export interface PresignedPostUploadInput {
   url: string;
   fields: Record<string, string>;
   path: string;
@@ -57,10 +62,6 @@ async function createUploadError(
   );
 }
 
-/**
- * Upload a file to S3 using a presigned POST: the file goes as multipart form
- * data alongside the policy `fields` provided by S3.
- */
 export async function uploadFileWithPresignedPost(
   input: PresignedPostUploadInput,
 ): Promise<void> {
@@ -84,5 +85,21 @@ export async function uploadFileWithPresignedPost(
   });
   if (!response.ok) {
     throw await createUploadError(input.url, response);
+  }
+}
+
+/**
+ * Upload files with their presigned POSTs, a chunk at a time.
+ */
+export async function uploadFilesWithPresignedPost(
+  files: PresignedPostUploadInput[],
+): Promise<void> {
+  const chunks = chunk(files, UPLOAD_CHUNK_SIZE);
+  debug(`Uploading ${files.length} files in ${chunks.length} chunks`);
+  for (const [index, filesInChunk] of chunks.entries()) {
+    const timeLabel = `Chunk ${index + 1}/${chunks.length}`;
+    debugTime(timeLabel);
+    await Promise.all(filesInChunk.map(uploadFileWithPresignedPost));
+    debugTimeEnd(timeLabel);
   }
 }

@@ -5,9 +5,12 @@ import { discoverSnapshots } from "./discovery";
 import { optimizeScreenshot } from "./optimize";
 import { hashFile } from "./hashing";
 import { resolveArgosToken } from "./auth";
-import { uploadFileWithPresignedPost } from "./s3";
-import { debug, debugTime, debugTimeEnd } from "./debug";
-import { chunk, chunkBySize, mapInChunks } from "./util/chunk";
+import {
+  uploadFilesWithPresignedPost,
+  type PresignedPostUploadInput,
+} from "./s3";
+import { debug } from "./debug";
+import { chunkBySize, mapInChunks } from "./util/chunk";
 import {
   getPlaywrightTracePath,
   readMetadata,
@@ -21,7 +24,7 @@ import { skip } from "./skip";
 import { formatPreviewUrl, getPreviewUrlFormatter } from "./preview-url";
 
 /**
- * Size of the chunks used to process and upload screenshots.
+ * Size of the chunks used to process screenshots.
  * Limits concurrency to avoid memory pressure when handling many screenshots.
  */
 const CHUNK_SIZE = 10;
@@ -39,7 +42,6 @@ type BuildMetadata = ArgosAPISchema.components["schemas"]["BuildMetadata"];
 type CreateBuildResponse =
   ArgosAPISchema.operations["createBuild"]["responses"][201]["content"]["application/json"];
 type CreateBuildUpload = CreateBuildResponse["screenshots"][number];
-type SecureUploadFileInput = Parameters<typeof uploadFileWithPresignedPost>[0];
 
 export interface UploadParameters {
   /**
@@ -429,7 +431,7 @@ export async function upload(params: UploadParameters): Promise<{
     }) ?? []),
   ];
 
-  await uploadFilesToS3(uploadFiles);
+  await uploadFilesWithPresignedPost(uploadFiles);
 
   // Update build
   debug("Updating build");
@@ -501,30 +503,10 @@ export async function upload(params: UploadParameters): Promise<{
   return { build, screenshots: snapshots };
 }
 
-async function uploadFilesToS3(files: SecureUploadFileInput[]) {
-  debug(`Split files in chunks of ${CHUNK_SIZE}`);
-  const chunks = chunk(files, CHUNK_SIZE);
-
-  debug(`Starting upload of ${chunks.length} chunks`);
-
-  for (let i = 0; i < chunks.length; i++) {
-    // Upload files
-    debug(`Uploading chunk ${i + 1}/${chunks.length}`);
-    const timeLabel = `Chunk ${i + 1}/${chunks.length}`;
-    debugTime(timeLabel);
-    const chunk = chunks[i];
-    if (!chunk) {
-      throw new Error(`Invariant: chunk ${i} is empty`);
-    }
-    await Promise.all(chunk.map((file) => uploadFileWithPresignedPost(file)));
-    debugTimeEnd(timeLabel);
-  }
-}
-
 function createSecureUploadFileInput(
   upload: CreateBuildUpload,
   file: { path: string; contentType: string },
-): SecureUploadFileInput {
+): PresignedPostUploadInput {
   if (!("postUrl" in upload)) {
     throw new Error(`Invariant: expected secure upload for ${upload.key}`);
   }
