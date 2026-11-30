@@ -10,6 +10,7 @@ import type { CiEnvironment, Context } from "./types";
 import { debug } from "../debug";
 
 export type { CiEnvironment };
+export { readCommitDetails } from "./git";
 
 // List of services ordered by usage
 // "git" must be the last one

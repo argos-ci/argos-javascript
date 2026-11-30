@@ -10,6 +10,7 @@ import {
   getRepositoryURL,
   head,
   listAncestorCommits,
+  readCommitDetails,
 } from "./git";
 
 describe("#head", () => {
@@ -131,6 +132,14 @@ describe("injection through the branch or commit of the CI environment", () => {
 
     expect(existsSync(markerFile)).toBe(false);
     expect(parents).toBe(null);
+  });
+
+  it("does not let a commit starting with a dash inject a git log option", () => {
+    // `git log --output=<file>` writes the log to the file.
+    const details = readCommitDetails(`--output=${markerFile}`);
+
+    expect(existsSync(markerFile)).toBe(false);
+    expect(details).toBe(null);
   });
 
   it("fetches a branch whose name starts with a dash as a ref", async () => {
@@ -444,5 +453,142 @@ describe("#getCommitParents", () => {
       mainSha,
       featureSha,
     ]);
+  });
+});
+
+describe("#readCommitDetails", () => {
+  let cwd: string;
+  let root: string;
+  let repoDir: string;
+  let bareDir: string;
+
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", repoDir, ...args])
+      .toString()
+      .trim();
+
+  beforeEach(() => {
+    cwd = process.cwd();
+    root = mkdtempSync(join(tmpdir(), "argos-git-details-test-"));
+    repoDir = join(root, "repo");
+
+    bareDir = join(root, "origin.git");
+    execFileSync("git", ["init", "--bare", bareDir]);
+    // Serve partial clones and commits by SHA, as GitHub does.
+    execFileSync("git", [
+      "-C",
+      bareDir,
+      "config",
+      "uploadpack.allowFilter",
+      "true",
+    ]);
+    execFileSync("git", [
+      "-C",
+      bareDir,
+      "config",
+      "uploadpack.allowAnySHA1InWant",
+      "true",
+    ]);
+    execFileSync("git", ["init", repoDir]);
+    git("remote", "add", "origin", bareDir);
+    git("config", "user.email", "test@argos-ci.com");
+    git("config", "user.name", "Argos Test");
+
+    process.chdir(repoDir);
+  });
+
+  afterEach(() => {
+    process.chdir(cwd);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it.each([
+    {
+      name: "a message with a body",
+      message: "feat: add a button\n\nIt submits the form.",
+      author: "Argos Test",
+      expected: { title: "feat: add a button", authorName: "Argos Test" },
+    },
+    {
+      name: "a first paragraph on several lines",
+      message: "fix the header\nand the footer",
+      author: "Argos Test",
+      expected: { title: "fix the header", authorName: "Argos Test" },
+    },
+    {
+      name: "non-ASCII text",
+      message: "fix: café ☕",
+      author: "Zoë Ñandú",
+      expected: { title: "fix: café ☕", authorName: "Zoë Ñandú" },
+    },
+    {
+      name: "an empty message",
+      message: "",
+      author: "Argos Test",
+      expected: { title: "", authorName: "Argos Test" },
+    },
+  ])("reads $name", ({ message, author, expected }) => {
+    git(
+      "-c",
+      `user.name=${author}`,
+      "commit",
+      "--allow-empty",
+      "--allow-empty-message",
+      "-m",
+      message,
+    );
+
+    expect(readCommitDetails(git("rev-parse", "HEAD"))).toEqual(expected);
+  });
+
+  it("ignores the signature check of log.showSignature", () => {
+    const keyPath = join(root, "signing-key");
+    execFileSync("ssh-keygen", [
+      "-q",
+      "-t",
+      "ed25519",
+      "-N",
+      "",
+      "-f",
+      keyPath,
+    ]);
+    git("config", "gpg.format", "ssh");
+    git("config", "user.signingkey", keyPath);
+    git("config", "log.showSignature", "true");
+    git("commit", "--allow-empty", "-S", "-m", "signed");
+
+    expect(readCommitDetails(git("rev-parse", "HEAD"))).toEqual({
+      title: "signed",
+      authorName: "Argos Test",
+    });
+  });
+
+  it("returns null for an unknown commit", () => {
+    expect(readCommitDetails("f".repeat(40))).toBe(null);
+  });
+
+  it.each([
+    { name: "a shallow clone", options: ["--depth=1"] },
+    // git would fetch the commit from origin unless told not to.
+    { name: "a partial clone", options: ["--depth=1", "--filter=blob:none"] },
+  ])("returns null for a commit missing from $name", ({ options }) => {
+    git("commit", "--allow-empty", "-m", "parent");
+    const parentSha = git("rev-parse", "HEAD");
+    git("commit", "--allow-empty", "-m", "head");
+    git("branch", "-M", "main");
+    git("push", "origin", "main");
+
+    const cloneDir = join(root, "clone");
+    execFileSync("git", [
+      "clone",
+      ...options,
+      "--branch",
+      "main",
+      `file://${bareDir}`,
+      cloneDir,
+    ]);
+    process.chdir(cloneDir);
+
+    expect(readCommitDetails(parentSha)).toBe(null);
   });
 });
