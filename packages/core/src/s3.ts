@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { openAsBlob } from "node:fs";
 import { basename } from "node:path";
 import { debug, debugTime, debugTimeEnd } from "./debug";
 import { chunk } from "./util/chunk";
@@ -65,7 +65,6 @@ async function createUploadError(
 export async function uploadFileWithPresignedPost(
   input: PresignedPostUploadInput,
 ): Promise<void> {
-  const file = await readFile(input.path);
   const formData = new FormData();
   // The presigned policy fields (key, policy, signature, etc.) must be
   // appended before the file part for S3 to accept the upload.
@@ -74,7 +73,8 @@ export async function uploadFileWithPresignedPost(
   }
   formData.append(
     "file",
-    new Blob([new Uint8Array(file)], { type: input.contentType }),
+    // Streamed from disk as it is sent, instead of read into memory first.
+    await openAsBlob(input.path, { type: input.contentType }),
     basename(input.path),
   );
 
