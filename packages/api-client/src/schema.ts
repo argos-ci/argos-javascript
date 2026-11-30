@@ -6468,6 +6468,15 @@ export interface operations {
                     prNumber?: number | null;
                     /** @description The head commit of the pull request */
                     prHeadCommit?: components["schemas"]["Sha1Hash"] | null;
+                    /** @description The title and author of the commit, shown in build notifications */
+                    commitDetails?: {
+                        /** @description The commit described: `prHeadCommit` when it is set, `commit` otherwise */
+                        sha: components["schemas"]["Sha1Hash"];
+                        /** @description The first line of the commit message */
+                        title: string;
+                        /** @description The name of the commit author */
+                        authorName?: string | null;
+                    } | null;
                     /** @description The commit to use as a reference for the build */
                     referenceCommit?: components["schemas"]["Sha1Hash"] | null;
                     /** @description The branch to use as a reference for the build */
@@ -6520,6 +6529,15 @@ export interface operations {
                     prNumber?: number | null;
                     /** @description The head commit of the pull request */
                     prHeadCommit?: components["schemas"]["Sha1Hash"] | null;
+                    /** @description The title and author of the commit, shown in build notifications */
+                    commitDetails?: {
+                        /** @description The commit described: `prHeadCommit` when it is set, `commit` otherwise */
+                        sha: components["schemas"]["Sha1Hash"];
+                        /** @description The first line of the commit message */
+                        title: string;
+                        /** @description The name of the commit author */
+                        authorName?: string | null;
+                    } | null;
                     /** @description The commit to use as a reference for the build */
                     referenceCommit?: components["schemas"]["Sha1Hash"] | null;
                     /** @description The branch to use as a reference for the build */
