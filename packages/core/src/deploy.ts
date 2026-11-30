@@ -5,7 +5,7 @@ import mime from "mime-types";
 import type { ArgosAPIClient, ArgosAPISchema } from "@argos-ci/api-client";
 import { createClient, throwAPIError } from "@argos-ci/api-client";
 import { hashFile } from "./hashing";
-import { uploadFile } from "./s3";
+import { uploadFileWithPresignedPost } from "./s3";
 import { chunk } from "./util/chunk";
 import { debug } from "./debug";
 import { resolveArgosToken } from "./auth";
@@ -243,13 +243,14 @@ async function deployFiles(
     `Deployment created: ${deploymentId}, files to upload: ${filesToUpload.length}`,
   );
 
-  const uploads = filesToUpload.map(({ path, uploadUrl }) => {
+  const uploads = filesToUpload.map(({ path, postUrl, fields }) => {
     const file = filesByPath.get(path);
     if (!file) {
       throw new Error(`Invariant: file not found for path: ${path}`);
     }
     return {
-      url: uploadUrl,
+      url: postUrl,
+      fields,
       path: file.absolutePath,
       contentType: file.contentType,
     };
@@ -262,11 +263,7 @@ async function deployFiles(
       continue;
     }
     debug(`Uploading chunk ${i + 1}/${uploadChunks.length}`);
-    await Promise.all(
-      uploadChunk.map(({ url, path, contentType }) =>
-        uploadFile({ url, path, contentType }),
-      ),
-    );
+    await Promise.all(uploadChunk.map(uploadFileWithPresignedPost));
   }
 
   debug("Finalizing deployment");

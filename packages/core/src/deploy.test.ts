@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -31,9 +32,11 @@ function captureDeploymentBodies() {
   return bodies;
 }
 
+const fixtureRoot = join(__dirname, "../../../__fixtures__/deploy");
+
 function deployFixture() {
   return deploy({
-    root: join(__dirname, "../../../__fixtures__/deploy"),
+    root: fixtureRoot,
     apiBaseUrl,
     commit,
     branch: "feature",
@@ -80,6 +83,48 @@ describe("#deploy", () => {
     expect(bodies).toEqual([
       expect.objectContaining({ project: "acme/web", commit }),
     ]);
+  });
+
+  it("uploads each file with its presigned POST", async () => {
+    const fields = {
+      key: "content/f00d",
+      "x-amz-checksum-sha256": "8A0=",
+    };
+    const posted: Record<string, unknown>[] = [];
+    server.use(
+      http.post(`${apiBaseUrl}/deployments`, () =>
+        HttpResponse.json(
+          {
+            deploymentId: "42",
+            uploadFiles: [
+              {
+                path: "index.html",
+                hash: "f00d",
+                postUrl: "https://api.s3.dev/deployments",
+                fields,
+                uploadUrl: "https://api.s3.dev/legacy",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("https://api.s3.dev/deployments", async ({ request }) => {
+        posted.push(Object.fromEntries(await request.formData()));
+        return new Response(null, { status: 204 });
+      }),
+      http.post(`${apiBaseUrl}/deployments/42/finalize`, () =>
+        HttpResponse.json({ id: "42", status: "ready" }),
+      ),
+    );
+
+    await deployFixture();
+
+    expect(posted).toEqual([{ ...fields, file: expect.any(File) }]);
+    const file = posted[0]?.file;
+    expect(file instanceof File && (await file.text())).toBe(
+      await readFile(join(fixtureRoot, "index.html"), "utf8"),
+    );
   });
 
   it("sends no project when it is not set", async () => {

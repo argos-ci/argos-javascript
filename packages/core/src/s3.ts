@@ -1,14 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-interface UploadInput {
+interface PresignedPostUploadInput {
   url: string;
+  fields: Record<string, string>;
   path: string;
   contentType: string;
-}
-
-interface PresignedPostUploadInput extends UploadInput {
-  fields: Record<string, string>;
 }
 
 /**
@@ -61,27 +58,8 @@ async function createUploadError(
 }
 
 /**
- * Upload a file to S3 using a presigned PUT URL.
- */
-export async function uploadFile(input: UploadInput): Promise<void> {
-  const file = await readFile(input.path);
-  const response = await fetch(input.url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": input.contentType,
-    },
-    signal: AbortSignal.timeout(30_000),
-    body: new Uint8Array(file),
-  });
-  if (!response.ok) {
-    throw await createUploadError(input.url, response);
-  }
-}
-
-/**
- * Upload a file to S3 using a presigned POST. Unlike a presigned PUT, this
- * sends the file as multipart form data alongside the policy `fields`
- * provided by S3.
+ * Upload a file to S3 using a presigned POST: the file goes as multipart form
+ * data alongside the policy `fields` provided by S3.
  */
 export async function uploadFileWithPresignedPost(
   input: PresignedPostUploadInput,
