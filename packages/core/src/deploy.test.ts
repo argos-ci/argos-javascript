@@ -15,13 +15,13 @@ const prHeadCommit = "0f9b1d6ec5e7a1b2c3d4e5f60718293a4b5c6d7e";
  * Answers the deployment requests and collects the bodies `deploy` sends to
  * create one.
  */
-function captureDeploymentBodies() {
+function captureDeploymentBodies(uploadFiles: unknown[] = []) {
   const bodies: unknown[] = [];
   server.use(
     http.post(`${apiBaseUrl}/deployments`, async ({ request }) => {
       bodies.push(await request.json());
       return HttpResponse.json(
-        { deploymentId: "42", uploadFiles: [] },
+        { deploymentId: "42", uploadFiles },
         { status: 201 },
       );
     }),
@@ -91,40 +91,34 @@ describe("#deploy", () => {
       "x-amz-checksum-sha256": "8A0=",
     };
     const posted: Record<string, unknown>[] = [];
+    captureDeploymentBodies([
+      {
+        path: "index.html",
+        hash: "f00d",
+        postUrl: "https://api.s3.dev/deployments",
+        fields,
+        uploadUrl: "https://api.s3.dev/legacy",
+      },
+    ]);
     server.use(
-      http.post(`${apiBaseUrl}/deployments`, () =>
-        HttpResponse.json(
-          {
-            deploymentId: "42",
-            uploadFiles: [
-              {
-                path: "index.html",
-                hash: "f00d",
-                postUrl: "https://api.s3.dev/deployments",
-                fields,
-                uploadUrl: "https://api.s3.dev/legacy",
-              },
-            ],
-          },
-          { status: 201 },
-        ),
-      ),
       http.post("https://api.s3.dev/deployments", async ({ request }) => {
-        posted.push(Object.fromEntries(await request.formData()));
+        const form = await request.formData();
+        posted.push({
+          ...Object.fromEntries(form),
+          file: await new Response(form.get("file")).text(),
+        });
         return new Response(null, { status: 204 });
       }),
-      http.post(`${apiBaseUrl}/deployments/42/finalize`, () =>
-        HttpResponse.json({ id: "42", status: "ready" }),
-      ),
     );
 
     await deployFixture();
 
-    expect(posted).toEqual([{ ...fields, file: expect.any(File) }]);
-    const file = posted[0]?.file;
-    expect(file instanceof File && (await file.text())).toBe(
-      await readFile(join(fixtureRoot, "index.html"), "utf8"),
-    );
+    expect(posted).toEqual([
+      {
+        ...fields,
+        file: await readFile(join(fixtureRoot, "index.html"), "utf8"),
+      },
+    ]);
   });
 
   it("sends no project when it is not set", async () => {
@@ -223,7 +217,7 @@ describe("#deploy", () => {
       await expect(
         deploy({
           url,
-          root: join(__dirname, "../../../__fixtures__/deploy"),
+          root: fixtureRoot,
           apiBaseUrl,
           commit,
           branch: "feature",

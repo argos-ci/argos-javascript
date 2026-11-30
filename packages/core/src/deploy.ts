@@ -5,13 +5,10 @@ import mime from "mime-types";
 import type { ArgosAPIClient, ArgosAPISchema } from "@argos-ci/api-client";
 import { createClient, throwAPIError } from "@argos-ci/api-client";
 import { hashFile } from "./hashing";
-import { uploadFileWithPresignedPost } from "./s3";
-import { chunk } from "./util/chunk";
+import { uploadFilesWithPresignedPost } from "./s3";
 import { debug } from "./debug";
 import { resolveArgosToken } from "./auth";
 import { getConfigFromOptions } from "./config";
-
-const CHUNK_SIZE = 10;
 
 function getContentType(filePath: string): string {
   return mime.lookup(filePath) || "application/octet-stream";
@@ -256,15 +253,7 @@ async function deployFiles(
     };
   });
 
-  const uploadChunks = chunk(uploads, CHUNK_SIZE);
-  for (let i = 0; i < uploadChunks.length; i++) {
-    const uploadChunk = uploadChunks[i];
-    if (!uploadChunk) {
-      continue;
-    }
-    debug(`Uploading chunk ${i + 1}/${uploadChunks.length}`);
-    await Promise.all(uploadChunk.map(uploadFileWithPresignedPost));
-  }
+  await uploadFilesWithPresignedPost(uploads);
 
   debug("Finalizing deployment");
   const finalizeResponse = await apiClient.POST(
