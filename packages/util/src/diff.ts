@@ -143,14 +143,19 @@ function fail(message: string): never {
   throw new Error(`Invalid diff: ${message}.`);
 }
 
+/** Reject a key Argos doesn't read, in the object at `path` (the root without). */
 function checkKeys(
   value: Record<string, unknown>,
   allowed: readonly string[],
-  where: string,
+  path?: string,
 ) {
   const unknown = Object.keys(value).find((key) => !allowed.includes(key));
   if (unknown !== undefined) {
-    fail(`${where}unknown key "${unknown}"`);
+    fail(
+      path
+        ? `${path} has an unknown key "${unknown}"`
+        : `unknown key "${unknown}"`,
+    );
   }
 }
 
@@ -159,7 +164,7 @@ function validateDetector(detector: unknown, index: number) {
   if (!isObject(detector)) {
     fail(`${path} must be an object with "colorThreshold" and "minDiffArea"`);
   }
-  checkKeys(detector, ["colorThreshold", "minDiffArea"], `${path} has an `);
+  checkKeys(detector, ["colorThreshold", "minDiffArea"], path);
   const { colorThreshold, minDiffArea } = detector;
   if (
     typeof colorThreshold !== "number" ||
@@ -199,7 +204,7 @@ export function validateDiff(diff: unknown): asserts diff is DiffConfig {
       `a preset is the whole value, like "strict", and can't be combined with detectors`,
     );
   }
-  checkKeys(diff, ["detectors", "antialiasing"], "");
+  checkKeys(diff, ["detectors", "antialiasing"]);
   const { detectors, antialiasing } = diff;
   if (
     !Array.isArray(detectors) ||
@@ -240,24 +245,26 @@ export function parseDiff(value: string): DiffConfig {
 }
 
 /**
- * Read the `diff` option of a screenshot, validated.
- *
- * `threshold`, which `diff` replaced, throws: a test that still sets it would
- * otherwise compare with other settings without a word.
+ * Throw on `threshold`, which `diff` replaced: options that still set it
+ * would otherwise compare with other settings without a word.
  */
-export function getDiffOption(
-  options: { diff?: DiffConfig | undefined } | null | undefined,
-): DiffConfig | undefined {
-  const { threshold } = (options ?? {}) as { threshold?: unknown };
-  if (threshold !== undefined && threshold !== null) {
+export function assertNoThreshold(options: object): void {
+  if ("threshold" in options && options.threshold != null) {
     throw new Error(
       `The "threshold" option was removed. Use "diff" with a preset like "standard", or custom detectors. Learn more: ${THRESHOLD_MIGRATION_DOCS_URL}`,
     );
   }
-  const diff = options?.diff;
-  if (diff === undefined) {
-    return undefined;
+}
+
+/**
+ * Read the `diff` option of a screenshot, validated.
+ */
+export function getDiffOption(options: {
+  diff?: DiffConfig | undefined;
+}): DiffConfig | undefined {
+  assertNoThreshold(options);
+  if (options.diff !== undefined) {
+    validateDiff(options.diff);
   }
-  validateDiff(diff);
-  return diff;
+  return options.diff;
 }

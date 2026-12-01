@@ -75,10 +75,10 @@ export async function storybookArgosScreenshot<Handler extends Page | Frame>(
   const argosParameters = getArgosParameters(context.story.parameters);
   // The story's own setting wins over the plugin's, which applies to every
   // story.
-  const storyOptions: ArgosScreenshotOptions | undefined =
-    argosParameters?.diff !== undefined
-      ? { ...options, diff: argosParameters.diff }
-      : options;
+  const storyOptions = {
+    ...options,
+    diff: argosParameters?.diff ?? options?.diff,
+  };
 
   const argosOptions = {
     ...storyOptions,

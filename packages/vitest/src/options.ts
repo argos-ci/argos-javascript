@@ -4,7 +4,6 @@ import type {
   ViewportOption,
   StabilizationPluginOptions,
 } from "@argos-ci/browser";
-import type { DiffConfig } from "@argos-ci/util";
 
 /**
  * Configuration for the Argos Vitest reporter.
@@ -98,14 +97,11 @@ export interface VitestScreenshotOptions {
   /**
    * How this screenshot is compared with its baseline: a preset name or
    * custom detectors. Wins over the plugin's `diff` and the project settings.
-   * - Presets, from the most sensitive to the least: `"strict"`,
-   *   `"sensitive"`, `"standard"` (default), `"tolerant"`, `"relaxed"`.
-   * - Custom: `{ detectors: [{ colorThreshold, minDiffArea }], antialiasing }`.
    * @example
    *    argosScreenshot("chart", { diff: "relaxed" })
    * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
    */
-  diff?: DiffConfig;
+  diff?: PlaywrightScreenshotOptions["diff"];
 
   /**
    * Name, or list of names, to compare this screenshot against instead of its

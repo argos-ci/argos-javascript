@@ -142,9 +142,6 @@ export type ArgosScreenshotOptions = {
   /**
    * How this screenshot is compared with its baseline: a preset name or
    * custom detectors. Wins over the global `diff` and the project settings.
-   * - Presets, from the most sensitive to the least: `"strict"`,
-   *   `"sensitive"`, `"standard"` (default), `"tolerant"`, `"relaxed"`.
-   * - Custom: `{ detectors: [{ colorThreshold, minDiffArea }], antialiasing }`.
    * @example
    *    argosScreenshot(page, "chart", { diff: "relaxed" })
    * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings

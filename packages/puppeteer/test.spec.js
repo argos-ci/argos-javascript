@@ -1,6 +1,7 @@
 import puppeteer from "puppeteer";
 import { fileURLToPath } from "node:url";
 import { readFile, stat } from "node:fs/promises";
+import { readMetadata } from "@argos-ci/util";
 import { argosScreenshot } from "./dist/index.mjs";
 import { argosScreenshot as argosScreenshotCjs } from "./dist/index.cjs";
 
@@ -126,13 +127,9 @@ describe("argosScreenshot", () => {
       detectors: [{ colorThreshold: 0.1, minDiffArea: "min(10px, 0.01%)" }],
     };
     await argosScreenshot(page, "diff-option", { diff });
-    const metadata = JSON.parse(
-      await readFile(
-        new URL(
-          "screenshots/argos/diff-option.png.argos.json",
-          import.meta.url,
-        ),
-        "utf8",
+    const metadata = await readMetadata(
+      fileURLToPath(
+        new URL("screenshots/argos/diff-option.png", import.meta.url),
       ),
     );
     expect(metadata.transient.diff).toEqual(diff);

@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page } from "playwright";
 
 const { argosScreenshot } = vi.hoisted(() => ({
-  argosScreenshot: vi.fn(async () => []),
+  argosScreenshot: vi.fn<
+    (
+      handler: unknown,
+      name: string,
+      options?: { diff?: unknown },
+    ) => Promise<unknown[]>
+  >(async () => []),
 }));
 
 vi.mock("@argos-ci/playwright", () => ({
@@ -38,13 +44,9 @@ function takeScreenshot(
   );
 }
 
+/** The `diff` the last screenshot was taken with. */
 function getPassedDiff() {
-  const [, , options] = argosScreenshot.mock.calls.at(-1) as unknown as [
-    unknown,
-    unknown,
-    { diff?: unknown } | undefined,
-  ];
-  return options?.diff;
+  return argosScreenshot.mock.lastCall?.[2]?.diff;
 }
 
 describe("storybookArgosScreenshot", () => {

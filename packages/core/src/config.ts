@@ -91,24 +91,12 @@ convict.addFormat({
 convict.addFormat({
   name: "diff-config",
   validate: (value) => {
-    if (value === null) {
-      return;
+    if (value !== null) {
+      validateDiff(value);
     }
-    // Read again to report what is wrong, invalid JSON included.
-    if (typeof value === "string") {
-      parseDiff(value);
-      return;
-    }
-    validateDiff(value);
   },
   // A preset name or custom settings as JSON, from `ARGOS_DIFF`.
-  coerce: (value: string) => {
-    try {
-      return parseDiff(value);
-    } catch {
-      return value;
-    }
-  },
+  coerce: parseDiff,
 });
 
 convict.addFormat({
