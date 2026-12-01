@@ -6476,6 +6476,8 @@ export interface operations {
                         title: string;
                         /** @description The name of the commit author */
                         authorName?: string | null;
+                        /** @description The email of the commit author, used to show their Argos avatar. Never displayed. */
+                        authorEmail?: string | null;
                     } | null;
                     /** @description The commit to use as a reference for the build */
                     referenceCommit?: components["schemas"]["Sha1Hash"] | null;
@@ -6537,6 +6539,8 @@ export interface operations {
                         title: string;
                         /** @description The name of the commit author */
                         authorName?: string | null;
+                        /** @description The email of the commit author, used to show their Argos avatar. Never displayed. */
+                        authorEmail?: string | null;
                     } | null;
                     /** @description The commit to use as a reference for the build */
                     referenceCommit?: components["schemas"]["Sha1Hash"] | null;
