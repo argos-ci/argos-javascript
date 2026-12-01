@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.6.5](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcypress%407.6.4...%40argos-ci%2Fcypress%407.6.5) (2026-12-01)
+
+**Note:** Version bump only for package @argos-ci/cypress
+
+
+
+
+
 ## [7.6.4](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcypress%407.6.3...%40argos-ci%2Fcypress%407.6.4) (2026-11-30)
 
 **Note:** Version bump only for package @argos-ci/cypress

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [6.11.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%406.10.1...%40argos-ci%2Fcore%406.11.0) (2026-12-01)
+
+### Features
+
+* **core:** send the commit title and author for skipped builds ([08a077d](https://github.com/argos-ci/argos-javascript/commit/08a077d8167f87275b255c44429c5a4aebcfcf55))
+* **core:** send the commit title and author when creating a build ([b10682c](https://github.com/argos-ci/argos-javascript/commit/b10682ceea70bb2a7d2097e2d0f6d6f8746da2bc)), closes [argos-ci/argos#2871](https://github.com/argos-ci/argos/issues/2871)
+
+
 ## [6.10.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%406.10.0...%40argos-ci%2Fcore%406.10.1) (2026-11-30)
 
 ### Bug Fixes

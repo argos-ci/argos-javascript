@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.38.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.37.0...%40argos-ci%2Fapi-client%400.38.0) (2026-12-01)
+
+### Features
+
+* **api-client:** accept commit details when creating a build ([c59ccab](https://github.com/argos-ci/argos-javascript/commit/c59ccabda17b020738b0f1ba1e9083dc68f3f43c)), closes [argos-ci/argos#2871](https://github.com/argos-ci/argos/issues/2871)
+
+
 # [0.37.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.36.0...%40argos-ci%2Fapi-client%400.37.0) (2026-11-30)
 
 ### Features
