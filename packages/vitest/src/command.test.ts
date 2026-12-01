@@ -61,7 +61,7 @@ describe("createArgosScreenshotCommand", () => {
     const pluginBeforeScreenshot = vi.fn();
     const command = createArgosScreenshotCommand({
       element: "#plugin-default",
-      threshold: 0.9,
+      diff: "relaxed",
       beforeScreenshot: pluginBeforeScreenshot,
     });
     const { ctx, frame } = createCtx();
@@ -75,7 +75,7 @@ describe("createArgosScreenshotCommand", () => {
     // Per-call option wins over the plugin default.
     expect(opts.element).toBe("#per-call");
     // Plugin-only (node-side) option is preserved.
-    expect(opts.threshold).toBe(0.9);
+    expect(opts.diff).toBe("relaxed");
     // Vitest-specific options are stripped before reaching Playwright.
     expect(opts.viewports).toBeUndefined();
     expect(opts.fullPage).toBeUndefined();

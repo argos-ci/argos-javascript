@@ -37,7 +37,7 @@ const baseConfig: Config = {
   prBaseBranch: null,
   mode: null,
   ciProvider: null,
-  threshold: null,
+  diff: null,
   previewBaseUrl: null,
   skipped: false,
   mergeQueuePrNumbers: null,

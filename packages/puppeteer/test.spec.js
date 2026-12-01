@@ -121,10 +121,27 @@ describe("argosScreenshot", () => {
     });
   });
 
-  it("supports threshold option", async () => {
-    await argosScreenshot(page, "threshold-option", {
-      threshold: 0.3,
-    });
+  it("supports diff option", async () => {
+    const diff = {
+      detectors: [{ colorThreshold: 0.1, minDiffArea: "min(10px, 0.01%)" }],
+    };
+    await argosScreenshot(page, "diff-option", { diff });
+    const metadata = JSON.parse(
+      await readFile(
+        new URL(
+          "screenshots/argos/diff-option.png.argos.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(metadata.transient.diff).toEqual(diff);
+  });
+
+  it("throws on the removed threshold option", async () => {
+    await expect(
+      argosScreenshot(page, "threshold-option", { threshold: 0.3 }),
+    ).rejects.toThrow('The "threshold" option was removed.');
   });
 
   it("supports tags option", async () => {

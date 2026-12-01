@@ -7,7 +7,7 @@ import { argosScreenshot as typedArgosScreenshot } from "./src";
 // @ts-ignore
 import { argosScreenshot as argosScreenshotCjs } from "./dist/index.cjs";
 import { argosAriaSnapshot } from "./dist/index.mjs";
-import { readMetadata } from "@argos-ci/util";
+import { readMetadata, type DiffConfig } from "@argos-ci/util";
 
 test.describe.configure({ mode: "serial" });
 const screenshotFolder = "screenshots";
@@ -889,12 +889,47 @@ test.describe("#argosScreenshot", () => {
     });
   });
 
-  test.describe("with custom threshold", () => {
-    test("takes a screenshot with the threshold option", async ({ page }) => {
+  test.describe("with `diff`", () => {
+    test("records a preset in the metadata", async ({ page }) => {
       await page.goto(fixture("basic.html"));
-      await argosScreenshot(page, "threshold-option", {
-        threshold: 0.2,
+      const [screenshot] = await argosScreenshot(page, "diff-option", {
+        diff: "relaxed",
       });
+      const metadata = await readMetadata(screenshot!.path);
+      expect(metadata?.transient?.diff).toBe("relaxed");
+    });
+
+    test("records custom detectors in the metadata", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      const diff: DiffConfig = {
+        detectors: [{ colorThreshold: 0.1, minDiffArea: "min(10px, 0.01%)" }],
+        antialiasing: "subpixel",
+      };
+      const [screenshot] = await argosScreenshot(page, "diff-option-custom", {
+        diff,
+      });
+      const metadata = await readMetadata(screenshot!.path);
+      expect(metadata?.transient?.diff).toEqual(diff);
+    });
+
+    test("throws with invalid settings", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      await expect(
+        argosScreenshot(page, "diff-option-invalid", {
+          // @ts-expect-error -- not a preset
+          diff: "loose",
+        }),
+      ).rejects.toThrow('Invalid diff: "loose" is not a preset.');
+    });
+
+    test("throws with the removed `threshold`", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      await expect(
+        argosScreenshot(page, "threshold-option", {
+          // @ts-expect-error -- removed option
+          threshold: 0.2,
+        }),
+      ).rejects.toThrow('The "threshold" option was removed.');
     });
   });
 

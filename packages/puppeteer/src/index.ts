@@ -13,15 +13,16 @@ import {
   type StabilizationContext,
 } from "@argos-ci/browser";
 import {
+  type DiffConfig,
   type ElementPadding,
   type PaddingSides,
   type ScreenshotMetadata,
+  getDiffOption,
   getPaddedClip,
   getScreenshotName,
   normalizeBaseNames,
   readVersionFromPackage,
   resolvePaddingOption,
-  validateThreshold,
   writeMetadata,
 } from "@argos-ci/util";
 
@@ -117,11 +118,16 @@ export type ArgosScreenshotOptions = Omit<
   disableHover?: boolean;
 
   /**
-   * Sensitivity threshold between 0 and 1.
-   * The higher the threshold, the less sensitive the diff will be.
-   * @default 0.5
+   * How this screenshot is compared with its baseline: a preset name or
+   * custom detectors. Wins over the global `diff` and the project settings.
+   * - Presets, from the most sensitive to the least: `"strict"`,
+   *   `"sensitive"`, `"standard"` (default), `"tolerant"`, `"relaxed"`.
+   * - Custom: `{ detectors: [{ colorThreshold, minDiffArea }], antialiasing }`.
+   * @example
+   *    argosScreenshot(page, "chart", { diff: "relaxed" })
+   * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
    */
-  threshold?: number;
+  diff?: DiffConfig;
 
   /**
    * Name, or list of names, to compare this screenshot against instead of its
@@ -438,6 +444,7 @@ export async function argosScreenshot(
   } = options;
 
   const baseNames = normalizeBaseNames(baseName);
+  const diff = getDiffOption(options);
   if (!page) {
     throw new Error("A Puppeteer `page` object is required.");
   }
@@ -519,9 +526,8 @@ export async function argosScreenshot(
       metadata.description = options.description;
     }
 
-    if (options?.threshold !== undefined) {
-      validateThreshold(options.threshold);
-      metadata.transient.threshold = options.threshold;
+    if (diff !== undefined) {
+      metadata.transient.diff = diff;
     }
 
     return metadata;

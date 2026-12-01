@@ -9,7 +9,9 @@ import {
 import { getGlobalScript } from "@argos-ci/browser";
 import {
   clampPadding,
+  type DiffConfig,
   type ElementPadding,
+  getDiffOption,
   getMetadataPath,
   resolvePadding,
   getScreenshotName,
@@ -17,7 +19,6 @@ import {
   nextCaptureIndex,
   normalizeBaseNames,
   type ScreenshotMetadata,
-  validateThreshold,
 } from "@argos-ci/util/browser";
 import { version } from "../package.json";
 import { NAME_PREFIX } from "./shared";
@@ -69,11 +70,16 @@ type ArgosScreenshotOptions = Partial<
   remove?: string[];
 
   /**
-   * Sensitivity threshold between 0 and 1.
-   * The higher the threshold, the less sensitive the diff will be.
-   * @default 0.5
+   * How this screenshot is compared with its baseline: a preset name or
+   * custom detectors. Wins over the global `diff` and the project settings.
+   * - Presets, from the most sensitive to the least: `"strict"`,
+   *   `"sensitive"`, `"standard"` (default), `"tolerant"`, `"relaxed"`.
+   * - Custom: `{ detectors: [{ colorThreshold, minDiffArea }], antialiasing }`.
+   * @example
+   *    cy.argosScreenshot("chart", { diff: "relaxed" })
+   * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
    */
-  threshold?: number;
+  diff?: DiffConfig;
 
   /**
    * Name, or list of names, to compare this screenshot against instead of its
@@ -300,10 +306,12 @@ Cypress.Commands.add(
       hide,
       remove,
       padding,
+      diff: _diff,
       ...cypressOptions
     } = options;
 
     const baseNames = normalizeBaseNames(baseName);
+    const diff = getDiffOption(options);
     if (!name) {
       throw new Error("The `name` argument is required.");
     }
@@ -409,9 +417,8 @@ Cypress.Commands.add(
           metadata.description = description;
         }
 
-        if (options.threshold !== undefined) {
-          validateThreshold(options.threshold);
-          metadata.transient.threshold = options.threshold;
+        if (diff !== undefined) {
+          metadata.transient.diff = diff;
         }
 
         cy.writeFile(getMetadataPath(ref.props.path), JSON.stringify(metadata));
