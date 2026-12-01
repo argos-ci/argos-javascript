@@ -3,6 +3,7 @@ import { createClient, throwAPIError } from "@argos-ci/api-client";
 import { getConfigFromOptions } from "./config";
 import { resolveArgosToken } from "./auth";
 import { getArgosCoreSDKIdentifier } from "./version";
+import { getBuildCommitDetails } from "./commit-details";
 import type { UploadParameters } from "./upload";
 
 type SkipParameters = Pick<
@@ -44,6 +45,7 @@ export async function skip(
       mode: config.mode,
       prNumber: config.prNumber,
       prHeadCommit: config.prHeadCommit,
+      commitDetails: getBuildCommitDetails(config),
       referenceBranch: config.referenceBranch,
       referenceCommit: config.referenceCommit,
       argosSdk,
