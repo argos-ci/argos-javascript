@@ -44,5 +44,7 @@ export async function resolveArgosToken(config: Config): Promise<string> {
     return token;
   }
 
-  throw new Error("Missing Argos repository token 'ARGOS_TOKEN'");
+  throw new Error(
+    "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+  );
 }

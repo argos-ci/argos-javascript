@@ -62,7 +62,7 @@ export function uploadCommand(program: Command) {
     )
     .option(
       "-i, --ignore <patterns...>",
-      'One or more globs matching image file paths to ignore (ex: "**/*.png **/diff.jpg")',
+      'One or more globs matching image file paths to ignore (ex: "**/diff.png" "**/tmp/**")',
     )
     .addOption(tokenOption)
     .addOption(projectOption)
