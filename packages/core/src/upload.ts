@@ -12,8 +12,10 @@ import {
 import { debug } from "./debug";
 import { chunkBySize, mapInChunks } from "./util/chunk";
 import {
+  assertNoThreshold,
   getPlaywrightTracePath,
   readMetadata,
+  THRESHOLD_MIGRATION_DOCS_URL,
   type DiffConfig,
   type ScreenshotMetadata,
 } from "@argos-ci/util";
@@ -24,10 +26,7 @@ import { getSnapshotMimeType } from "./mime-type";
 import { skip } from "./skip";
 import { getBuildCommitDetails } from "./commit-details";
 import { formatPreviewUrl, getPreviewUrlFormatter } from "./preview-url";
-import {
-  warnIfMetadataHasThreshold,
-  warnIfThresholdEnvSet,
-} from "./removed-threshold";
+import { warnOnce } from "./util/warn-once";
 
 /**
  * Size of the chunks used to process screenshots.
@@ -207,6 +206,9 @@ export async function upload(params: UploadParameters): Promise<{
   build: ArgosAPISchema.components["schemas"]["Build"];
   screenshots: Screenshot[];
 }> {
+  // Reporters pass their options through: a `threshold` left in one would
+  // otherwise be dropped without a word.
+  assertNoThreshold(params);
   const { token: _paramsToken, ...debugParams } = params;
   debug("Starting upload with params", debugParams);
 
@@ -228,7 +230,11 @@ export async function upload(params: UploadParameters): Promise<{
     return { build, screenshots: [] };
   }
 
-  warnIfThresholdEnvSet();
+  if (process.env.ARGOS_THRESHOLD) {
+    warnOnce(
+      `[Argos] ARGOS_THRESHOLD is no longer read. Set ARGOS_DIFF to a preset like "standard", or to custom detectors as JSON. Learn more: ${THRESHOLD_MIGRATION_DOCS_URL}`,
+    );
+  }
 
   const previewUrlFormatter = getPreviewUrlFormatter({
     option: params.previewUrl,
@@ -266,7 +272,12 @@ export async function upload(params: UploadParameters): Promise<{
     ]);
 
     const diff = metadata?.transient?.diff ?? null;
-    warnIfMetadataHasThreshold(metadata?.transient);
+    if (metadata?.transient && "threshold" in metadata.transient) {
+      // Written by an SDK from before `diff` replaced it.
+      warnOnce(
+        `[Argos] Some screenshots were taken with the "threshold" option, which is no longer read. Update the Argos SDK that took them and use "diff" instead. Learn more: ${THRESHOLD_MIGRATION_DOCS_URL}`,
+      );
+    }
     const baseName = metadata?.transient?.baseName ?? null;
     const parentName = metadata?.transient?.parentName ?? null;
 

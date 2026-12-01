@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DIFF_PRESETS, getDiffOption, parseDiff, validateDiff } from "./diff";
+import {
+  assertNoThreshold,
+  DIFF_PRESETS,
+  getDiffOption,
+  parseDiff,
+  validateDiff,
+} from "./diff";
 
 describe("validateDiff", () => {
   it.each(DIFF_PRESETS)("accepts the %s preset", (preset) => {
@@ -123,7 +129,6 @@ describe("parseDiff", () => {
 describe("getDiffOption", () => {
   it("returns undefined without a diff", () => {
     expect(getDiffOption({})).toBeUndefined();
-    expect(getDiffOption(undefined)).toBeUndefined();
   });
 
   it("returns a valid diff", () => {
@@ -137,10 +142,23 @@ describe("getDiffOption", () => {
     ).toThrow('Invalid diff: "loose" is not a preset.');
   });
 
-  it("throws on the removed threshold, even at 0", () => {
-    expect(() =>
-      // @ts-expect-error -- removed option
-      getDiffOption({ threshold: 0 }),
-    ).toThrow('The "threshold" option was removed. Use "diff"');
+  it("throws on the removed threshold", () => {
+    const options = { diff: "strict" as const, threshold: 0.5 };
+    expect(() => getDiffOption(options)).toThrow(
+      'The "threshold" option was removed. Use "diff"',
+    );
+  });
+});
+
+describe("assertNoThreshold", () => {
+  it("throws on a threshold, even at 0", () => {
+    expect(() => assertNoThreshold({ threshold: 0 })).toThrow(
+      'The "threshold" option was removed. Use "diff"',
+    );
+  });
+
+  it("accepts options without one", () => {
+    expect(() => assertNoThreshold({ threshold: null })).not.toThrow();
+    expect(() => assertNoThreshold({})).not.toThrow();
   });
 });

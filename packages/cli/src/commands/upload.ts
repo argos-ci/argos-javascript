@@ -1,6 +1,11 @@
 import type { Command } from "commander";
 import { InvalidArgumentError, Option } from "commander";
-import { parseDiff, upload, type DiffConfig } from "@argos-ci/core";
+import {
+  DIFF_PRESETS,
+  parseDiff,
+  upload,
+  type DiffConfig,
+} from "@argos-ci/core";
 import ora from "ora";
 import {
   buildNameOption,
@@ -122,7 +127,7 @@ export function uploadCommand(program: Command) {
     .addOption(
       new Option(
         "--diff <preset|json>",
-        'How screenshots are compared with their baseline, unless one sets its own: a preset ("strict", "sensitive", "standard", "tolerant" or "relaxed") or custom detectors as JSON.\nDefaults to the project settings.\nCan also be set via the ARGOS_DIFF environment variable.',
+        `How screenshots are compared with their baseline, unless one sets its own: a preset (${DIFF_PRESETS.join(", ")}) or custom detectors as JSON.\nDefaults to the project settings.\nCan also be set via the ARGOS_DIFF environment variable.`,
       ).argParser(parseDiffArgument),
     )
     .addOption(

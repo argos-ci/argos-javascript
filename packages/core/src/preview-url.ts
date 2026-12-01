@@ -1,3 +1,5 @@
+import { warnOnce } from "./util/warn-once";
+
 /**
  * Builds the URL of the page a screenshot was taken on, as it is served by a
  * preview deployment. Either a base URL that replaces the origin, or a function
@@ -18,19 +20,6 @@ const DEPRECATION_WARNINGS = {
   option: `[Argos] The "previewUrl" option is deprecated. ${REPORT_DEPLOYMENT_HINT}`,
 } as const;
 
-type DeprecatedSource = keyof typeof DEPRECATION_WARNINGS;
-
-/** Sources already warned about, so each warning shows once per process. */
-const warnedSources = new Set<DeprecatedSource>();
-
-function warnDeprecated(source: DeprecatedSource): void {
-  if (warnedSources.has(source)) {
-    return;
-  }
-  warnedSources.add(source);
-  console.warn(DEPRECATION_WARNINGS[source]);
-}
-
 /**
  * Resolve the preview URL formatter from the `previewUrl` option, then from
  * `ARGOS_PREVIEW_BASE_URL`, warning once per process about each one in use:
@@ -43,10 +32,10 @@ export function getPreviewUrlFormatter(input: {
   baseUrl: string | null;
 }): PreviewUrlFormatter | null {
   if (input.option) {
-    warnDeprecated("option");
+    warnOnce(DEPRECATION_WARNINGS.option);
   }
   if (input.baseUrl) {
-    warnDeprecated("env");
+    warnOnce(DEPRECATION_WARNINGS.env);
   }
   if (input.option) {
     return input.option;

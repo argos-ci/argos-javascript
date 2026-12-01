@@ -165,14 +165,14 @@ describe("#readConfig", () => {
     it("rejects an unknown preset", async () => {
       process.env.ARGOS_DIFF = "loose";
       await expect(readDummyConfig()).rejects.toThrow(
-        'diff: Invalid diff: "loose" is not a preset.',
+        'Invalid diff: "loose" is not a preset.',
       );
     });
 
     it("rejects invalid JSON", async () => {
       process.env.ARGOS_DIFF = '{"detectors":';
       await expect(readDummyConfig()).rejects.toThrow(
-        "diff: Invalid diff: custom settings must be valid JSON.",
+        "Invalid diff: custom settings must be valid JSON.",
       );
     });
 

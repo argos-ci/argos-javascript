@@ -11,6 +11,7 @@ import {
 } from "./ci-environment";
 import type * as CiEnvironment from "./ci-environment";
 import { createBuildRequests } from "../mocks/handlers/createBuild";
+import { updateBuildRequests } from "../mocks/handlers/updateBuild";
 import { server, setupMockServer } from "../mocks/server";
 import { http, HttpResponse } from "msw";
 
@@ -184,49 +185,24 @@ describe("#upload", () => {
     })();
   });
 
-  it("marks the update build request as final and carries the metadata", () => {
-    return server.boundary(async () => {
-      const updateBuildBodies: {
-        final?: boolean | null;
-        metadata?: unknown;
-        screenshots: unknown[];
-      }[] = [];
+  it("marks the update build request as final and carries the metadata", async () => {
+    updateBuildRequests.length = 0;
+    await upload({
+      branch: "main",
+      apiBaseUrl: "https://api.argos-ci.dev",
+      root: join(__dirname, "../../../__fixtures__/screenshots"),
+      commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
+      token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
+      metadata: {
+        testReport: { status: "passed" },
+      },
+    });
 
-      server.use(
-        http.put(
-          "https://api.argos-ci.dev/builds/:buildId",
-          async ({ request }) => {
-            updateBuildBodies.push(
-              (await request.json()) as {
-                final?: boolean | null;
-                metadata?: unknown;
-                screenshots: unknown[];
-              },
-            );
-            return HttpResponse.json({
-              build: { id: "123", url: "https://app.argos-ci.dev/builds/123" },
-            });
-          },
-        ),
-      );
-
-      await upload({
-        branch: "main",
-        apiBaseUrl: "https://api.argos-ci.dev",
-        root: join(__dirname, "../../../__fixtures__/screenshots"),
-        commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
-        token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
-        metadata: {
-          testReport: { status: "passed" },
-        },
-      });
-
-      // The fixtures are small, so everything fits in a single request.
-      expect(updateBuildBodies).toHaveLength(1);
-      const last = updateBuildBodies.at(-1);
-      expect(last?.final).toBe(true);
-      expect(last?.metadata).toEqual({ testReport: { status: "passed" } });
-    })();
+    // The fixtures are small, so everything fits in a single request.
+    expect(updateBuildRequests).toHaveLength(1);
+    const last = updateBuildRequests.at(-1);
+    expect(last?.final).toBe(true);
+    expect(last?.metadata).toEqual({ testReport: { status: "passed" } });
   });
 
   describe("diff", () => {
@@ -236,38 +212,19 @@ describe("#upload", () => {
     });
 
     /** Upload `root`, returning the screenshots sent to update the build. */
-    function captureScreenshotInputs(
+    async function captureScreenshotInputs(
       params: Partial<Parameters<typeof upload>[0]> & { root: string },
       uploadFn: typeof upload = upload,
     ) {
-      return server.boundary(async () => {
-        const screenshots: Record<string, unknown>[] = [];
-        server.use(
-          http.put(
-            "https://api.argos-ci.dev/builds/:buildId",
-            async ({ request }) => {
-              const body = (await request.json()) as {
-                screenshots: Record<string, unknown>[];
-              };
-              screenshots.push(...body.screenshots);
-              return HttpResponse.json({
-                build: {
-                  id: "123",
-                  url: "https://app.argos-ci.dev/builds/123",
-                },
-              });
-            },
-          ),
-        );
-        await uploadFn({
-          branch: "main",
-          apiBaseUrl: "https://api.argos-ci.dev",
-          commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
-          token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
-          ...params,
-        });
-        return screenshots;
-      })();
+      updateBuildRequests.length = 0;
+      await uploadFn({
+        branch: "main",
+        apiBaseUrl: "https://api.argos-ci.dev",
+        commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
+        token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
+        ...params,
+      });
+      return updateBuildRequests.flatMap((body) => body.screenshots);
     }
 
     it("sends each screenshot's diff, the global one otherwise, and never a threshold", async () => {
@@ -341,6 +298,16 @@ describe("#upload", () => {
       } finally {
         await rm(root, { recursive: true, force: true });
       }
+    });
+
+    it("throws on a threshold left in the upload options", async () => {
+      await expect(
+        // A reporter config typed loosely may still carry it.
+        upload({
+          root: join(__dirname, "../../../__fixtures__/screenshots"),
+          threshold: 0.2,
+        } as Parameters<typeof upload>[0]),
+      ).rejects.toThrow('The "threshold" option was removed.');
     });
   });
 
