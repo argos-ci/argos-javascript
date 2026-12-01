@@ -9,6 +9,7 @@ import {
   formatCreatedProject,
   formatCreatedProjectToken,
   formatCreatedWebhook,
+  formatDiffRerun,
   formatDocsSearchResults,
   formatMedia,
   formatMediaList,
@@ -38,6 +39,9 @@ type MediaVersion = ArgosAPISchema.components["schemas"]["MediaVersion"];
 type ProjectToken = ArgosAPISchema.components["schemas"]["ProjectToken"];
 type Webhook = ArgosAPISchema.components["schemas"]["Webhook"];
 type WebhookDelivery = ArgosAPISchema.components["schemas"]["WebhookDelivery"];
+type DiffRerun = ArgosAPISchema.components["schemas"]["DiffRerun"];
+type DiffRerunSnapshot =
+  ArgosAPISchema.components["schemas"]["DiffRerunSnapshot"];
 
 const build = {
   number: 42,
@@ -876,6 +880,99 @@ describe("formatWebhookDeliveries / formatWebhookDelivery", () => {
         "Attempts: 0",
         "Last attempt: none yet",
         "Created: 2026-11-20T10:00:00.000Z",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("formatDiffRerun", () => {
+  const snapshot = (
+    name: string,
+    changedBefore: boolean,
+    changed: boolean | null,
+    extra: Partial<DiffRerunSnapshot> = {},
+  ): DiffRerunSnapshot => ({
+    id: name,
+    name,
+    changedBefore,
+    changed,
+    outcome: changed === null ? "unavailable" : "compared",
+    score: changed ? 0.0004 : changed === false ? 0 : null,
+    detectors:
+      changed === null ? null : [{ reported: Boolean(changed), score: 0.0004 }],
+    ...extra,
+  });
+
+  const rerun = (
+    snapshots: DiffRerunSnapshot[],
+    extra: Partial<DiffRerun> = {},
+  ): DiffRerun => ({
+    id: "7",
+    status: "complete",
+    diff: "strict",
+    total: snapshots.length,
+    skipped: 0,
+    snapshots,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    ...extra,
+  });
+
+  it("lists the snapshots that would start or stop changing", () => {
+    expect(
+      formatDiffRerun(
+        rerun([
+          snapshot("expired.png", true, null),
+          snapshot("small.png", true, false),
+          snapshot("tiny.png", false, true, {
+            detectors: [
+              { reported: true, score: 0.0004 },
+              { reported: false, score: 0.0001 },
+              { reported: true, score: 0.0004 },
+            ],
+          }),
+          snapshot("large.png", true, true),
+        ]),
+        "42",
+      ),
+    ).toBe(
+      [
+        'Build #42 compared again with "strict"',
+        "Compared: 3 of 4 snapshots whose image differs from its baseline",
+        "",
+        "Would start changing (1):",
+        "  tiny.png (0.04% changed, detectors 1, 3)",
+        "Would stop changing (1):",
+        "  small.png",
+        "Same as before: 1 changed, 0 unchanged",
+        "Not compared: 1 no longer in storage",
+      ].join("\n"),
+    );
+  });
+
+  it("says when nothing would change, and counts what it left out", () => {
+    expect(
+      formatDiffRerun(
+        rerun(
+          [
+            snapshot("same.png", false, false),
+            snapshot("huge.png", true, null, { outcome: "too-large" }),
+          ],
+          {
+            diff: { detectors: [{ colorThreshold: 0.1, minDiffArea: "3px" }] },
+            total: 142,
+            skipped: 40,
+          },
+        ),
+        "42",
+      ),
+    ).toBe(
+      [
+        "Build #42 compared again with custom detectors",
+        "Compared: 1 of 142 snapshots whose image differs from its baseline",
+        "",
+        "No snapshot would start or stop changing.",
+        "Same as before: 0 changed, 1 unchanged",
+        "Not compared: 1 too large, 40 over the limit of 100",
       ].join("\n"),
     );
   });

@@ -44,6 +44,9 @@ type CreatedWebhook = ArgosAPISchema.components["schemas"]["CreatedWebhook"];
 type WebhookDelivery = ArgosAPISchema.components["schemas"]["WebhookDelivery"];
 type WebhookDeliveryDetail =
   ArgosAPISchema.components["schemas"]["WebhookDeliveryDetail"];
+type DiffRerun = ArgosAPISchema.components["schemas"]["DiffRerun"];
+type DiffRerunSnapshot =
+  ArgosAPISchema.components["schemas"]["DiffRerunSnapshot"];
 /** A deployment as returned by `listProjectDeployments`; it has no named schema. */
 export type ProjectDeployment =
   ArgosAPISchema.operations["listProjectDeployments"]["responses"][200]["content"]["application/json"]["results"][number];
@@ -210,6 +213,75 @@ export function formatSnapshots(diffs: SnapshotDiff[], build: Build): string {
   ]
     .slice(0, -1)
     .join("\n");
+}
+
+/** A share of the image as a percentage, to 4 significant digits. */
+function formatShare(score: number): string {
+  return `${Number((score * 100).toPrecision(4))}%`;
+}
+
+/** A snapshot that would start changing, with what made it change. */
+function formatStartedSnapshot(snapshot: DiffRerunSnapshot): string {
+  const fired = (snapshot.detectors ?? []).flatMap((detector, index) =>
+    detector.reported ? [index + 1] : [],
+  );
+  const details = [
+    snapshot.score === null ? null : `${formatShare(snapshot.score)} changed`,
+    fired.length === 0
+      ? null
+      : `detector${fired.length === 1 ? "" : "s"} ${fired.join(", ")}`,
+  ].filter((detail) => detail !== null);
+  return details.length === 0
+    ? `  ${snapshot.name}`
+    : `  ${snapshot.name} (${details.join(", ")})`;
+}
+
+export function formatDiffRerun(rerun: DiffRerun, buildNumber: string): string {
+  const snapshots = rerun.snapshots ?? [];
+  const count = (check: (snapshot: DiffRerunSnapshot) => boolean) =>
+    snapshots.filter(check).length;
+  const started = snapshots.filter(
+    (snapshot) => !snapshot.changedBefore && snapshot.changed === true,
+  );
+  const stopped = snapshots.filter(
+    (snapshot) => snapshot.changedBefore && snapshot.changed === false,
+  );
+  const settings =
+    typeof rerun.diff === "string" ? `"${rerun.diff}"` : "custom detectors";
+  const lines = [
+    `Build #${buildNumber} compared again with ${settings}`,
+    `Compared: ${count((snapshot) => snapshot.outcome === "compared")} of ${formatValue(rerun.total)} snapshots whose image differs from its baseline`,
+    "",
+  ];
+  if (started.length === 0 && stopped.length === 0) {
+    lines.push("No snapshot would start or stop changing.");
+  }
+  if (started.length > 0) {
+    lines.push(
+      `Would start changing (${started.length}):`,
+      ...started.map(formatStartedSnapshot),
+    );
+  }
+  if (stopped.length > 0) {
+    lines.push(
+      `Would stop changing (${stopped.length}):`,
+      ...stopped.map((snapshot) => `  ${snapshot.name}`),
+    );
+  }
+  lines.push(
+    `Same as before: ${count((snapshot) => snapshot.changedBefore && snapshot.changed === true)} changed, ${count((snapshot) => !snapshot.changedBefore && snapshot.changed === false)} unchanged`,
+  );
+  const unavailable = count((snapshot) => snapshot.outcome === "unavailable");
+  const tooLarge = count((snapshot) => snapshot.outcome === "too-large");
+  const notCompared = [
+    unavailable > 0 ? `${unavailable} no longer in storage` : null,
+    tooLarge > 0 ? `${tooLarge} too large` : null,
+    rerun.skipped ? `${rerun.skipped} over the limit of 100` : null,
+  ].filter((part) => part !== null);
+  if (notCompared.length > 0) {
+    lines.push(`Not compared: ${notCompared.join(", ")}`);
+  }
+  return lines.join("\n");
 }
 
 export function formatBuilds(builds: Build[]): string {
