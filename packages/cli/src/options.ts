@@ -8,7 +8,10 @@ export const parallelNonceOption = new Option(
 );
 
 export type TokenOption = { token?: string | undefined };
-export const tokenOption = new Option("--token <token>", "Argos project token or personal access token");
+export const tokenOption = new Option(
+  "--token <token>",
+  "Argos project token or personal access token",
+);
 
 export type ProjectOption = { project?: string | undefined };
 export const projectOption = new Option(
