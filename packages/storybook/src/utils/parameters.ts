@@ -1,4 +1,5 @@
 import type { ViewportSize } from "playwright";
+import type { DiffConfig } from "@argos-ci/util";
 
 export type StorybookGlobals = Record<string, any>;
 
@@ -42,6 +43,16 @@ export interface ArgosStorybookParameters {
    * Fit to content option for the story.
    */
   fitToContent?: boolean | Partial<FitToContent>;
+
+  /**
+   * How the story's screenshots are compared with their baseline: a preset
+   * name or custom detectors. Wins over the plugin's `diff` and the project
+   * settings.
+   * @example
+   *    parameters: { argos: { diff: "relaxed" } }
+   * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
+   */
+  diff?: DiffConfig;
 }
 
 export type StoryParameters = Record<string, any>;
