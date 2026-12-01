@@ -16,7 +16,7 @@ function getContentType(filePath: string): string {
 
 interface DeployBaseParameters {
   /**
-   * Argos repository access token.
+   * Argos project token.
    */
   token?: string;
 

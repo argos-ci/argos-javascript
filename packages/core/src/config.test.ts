@@ -24,7 +24,7 @@ describe("#readConfig", () => {
         token: "invalid",
       }),
     ).rejects.toThrow(
-      "token: Invalid Argos repository token (must be 40 characters)",
+      "token: must be a project token or a personal access token (40 characters)",
     );
   });
 

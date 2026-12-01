@@ -37,7 +37,9 @@ const mustBeArgosToken = (value: any) => {
     return;
   }
   if (value && value.length !== 40) {
-    throw new Error("Invalid Argos repository token (must be 40 characters)");
+    throw new Error(
+      "must be a project token or a personal access token (40 characters)",
+    );
   }
 };
 
@@ -300,7 +302,7 @@ export interface Config {
   branch: string;
 
   /**
-   * Argos repository access token.
+   * Argos project token, or personal access token for user actions.
    */
   token: string | null;
 

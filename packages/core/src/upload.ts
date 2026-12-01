@@ -83,7 +83,7 @@ export interface UploadParameters {
   branch?: string;
 
   /**
-   * Argos repository access token.
+   * Argos project token.
    */
   token?: string;
 
