@@ -29,7 +29,7 @@ describe("#readMetadata", () => {
       automationLibrary: { name: "playwright", version: "1.39.0" },
       sdk: { name: "@argos-ci/playwright", version: "0.0.7" },
       transient: {
-        threshold: 0.2,
+        diff: "tolerant",
       },
     });
   });

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import createDebug from "debug";
 import { join } from "node:path";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { upload } from "./upload";
 import {
   getMergeBaseCommitSha,
@@ -49,7 +51,7 @@ describe("#upload", () => {
           optimizedPath: expect.any(String),
           hash: expect.stringMatching(/^[A-Fa-f0-9]{64}$/),
           metadata: null,
-          threshold: null,
+          diff: null,
           baseName: null,
           contentType: "image/jpeg",
           parentName: null,
@@ -83,7 +85,7 @@ describe("#upload", () => {
               width: 1024,
             },
           },
-          threshold: 0.2,
+          diff: "tolerant",
           baseName: null,
           contentType: "image/png",
           parentName: null,
@@ -97,7 +99,7 @@ describe("#upload", () => {
           optimizedPath: expect.any(String),
           hash: expect.stringMatching(/^[A-Fa-f0-9]{64}$/),
           metadata: null,
-          threshold: null,
+          diff: null,
           baseName: null,
           contentType: "image/jpeg",
           parentName: null,
@@ -225,6 +227,121 @@ describe("#upload", () => {
       expect(last?.final).toBe(true);
       expect(last?.metadata).toEqual({ testReport: { status: "passed" } });
     })();
+  });
+
+  describe("diff", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    /** Upload `root`, returning the screenshots sent to update the build. */
+    function captureScreenshotInputs(
+      params: Partial<Parameters<typeof upload>[0]> & { root: string },
+      uploadFn: typeof upload = upload,
+    ) {
+      return server.boundary(async () => {
+        const screenshots: Record<string, unknown>[] = [];
+        server.use(
+          http.put(
+            "https://api.argos-ci.dev/builds/:buildId",
+            async ({ request }) => {
+              const body = (await request.json()) as {
+                screenshots: Record<string, unknown>[];
+              };
+              screenshots.push(...body.screenshots);
+              return HttpResponse.json({
+                build: {
+                  id: "123",
+                  url: "https://app.argos-ci.dev/builds/123",
+                },
+              });
+            },
+          ),
+        );
+        await uploadFn({
+          branch: "main",
+          apiBaseUrl: "https://api.argos-ci.dev",
+          commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
+          token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
+          ...params,
+        });
+        return screenshots;
+      })();
+    }
+
+    it("sends each screenshot's diff, the global one otherwise, and never a threshold", async () => {
+      const screenshots = await captureScreenshotInputs({
+        root: join(__dirname, "../../../__fixtures__/screenshots"),
+        diff: { detectors: [{ colorThreshold: 0.1, minDiffArea: "10px" }] },
+      });
+
+      const byName = Object.fromEntries(
+        screenshots.map((screenshot) => [screenshot.name, screenshot]),
+      );
+      // Set by the SDK in the screenshot's metadata.
+      expect(byName["penelope.png"]?.diff).toBe("tolerant");
+      expect(byName["penelope.jpg"]?.diff).toEqual({
+        detectors: [{ colorThreshold: 0.1, minDiffArea: "10px" }],
+      });
+      for (const screenshot of screenshots) {
+        expect(screenshot).not.toHaveProperty("threshold");
+      }
+    });
+
+    it("sends a null diff when nothing sets it, so the project settings apply", async () => {
+      const screenshots = await captureScreenshotInputs({
+        root: join(__dirname, "../../../__fixtures__/screenshots"),
+        files: ["penelope.jpg"],
+      });
+      expect(screenshots).toEqual([
+        expect.objectContaining({ name: "penelope.jpg", diff: null }),
+      ]);
+    });
+
+    it("warns about the removed threshold, in metadata and in ARGOS_THRESHOLD", async () => {
+      const root = await mkdtemp(join(tmpdir(), "argos-threshold-"));
+      try {
+        await copyFile(
+          join(__dirname, "../../../__fixtures__/screenshots/penelope.jpg"),
+          join(root, "legacy.jpg"),
+        );
+        await writeFile(
+          join(root, "legacy.jpg.argos.json"),
+          JSON.stringify({
+            automationLibrary: { name: "puppeteer", version: "24.0.0" },
+            sdk: { name: "@argos-ci/puppeteer", version: "4.0.0" },
+            transient: { threshold: 0.2 },
+          }),
+        );
+        vi.stubEnv("ARGOS_THRESHOLD", "0.8");
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        // Each warning shows once per process: load a fresh copy so an
+        // earlier upload can't have shown it already.
+        vi.resetModules();
+        const { upload: freshUpload } = await import("./upload");
+
+        const screenshots = await captureScreenshotInputs(
+          { root },
+          freshUpload,
+        );
+
+        expect(screenshots).toEqual([
+          expect.objectContaining({ name: "legacy.jpg", diff: null }),
+        ]);
+        expect(screenshots[0]).not.toHaveProperty("threshold");
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining("ARGOS_THRESHOLD is no longer read."),
+        );
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Some screenshots were taken with the "threshold" option',
+          ),
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    });
   });
 
   it("retries", () => {

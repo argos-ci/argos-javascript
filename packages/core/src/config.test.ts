@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { readConfig, type Config } from "./config";
 
 describe("#readConfig", () => {
@@ -129,17 +129,62 @@ describe("#readConfig", () => {
     delete process.env.ARGOS_PARALLEL;
   });
 
-  it("reads threshold from env", async () => {
-    process.env.ARGOS_THRESHOLD = "0.8";
-    expect((await readDummyConfig()).threshold).toBe(0.8);
-    delete process.env.ARGOS_THRESHOLD;
-  });
+  describe("diff", () => {
+    afterEach(() => {
+      delete process.env.ARGOS_DIFF;
+    });
 
-  it("threshold passed as argument takes priority over env variable", async () => {
-    process.env.ARGOS_THRESHOLD = "0.8";
-    const config = await readDummyConfig({ threshold: 0.2 });
-    expect(config.threshold).toBe(0.2);
-    delete process.env.ARGOS_THRESHOLD;
+    it("defaults to null, leaving it to the project", async () => {
+      expect((await readDummyConfig()).diff).toBe(null);
+    });
+
+    it("reads a preset from env", async () => {
+      process.env.ARGOS_DIFF = "relaxed";
+      expect((await readDummyConfig()).diff).toBe("relaxed");
+    });
+
+    it("reads custom detectors as JSON from env", async () => {
+      process.env.ARGOS_DIFF =
+        '{"detectors":[{"colorThreshold":0.1,"minDiffArea":"min(10px, 0.01%)"}],"antialiasing":"off"}';
+      expect((await readDummyConfig()).diff).toEqual({
+        detectors: [{ colorThreshold: 0.1, minDiffArea: "min(10px, 0.01%)" }],
+        antialiasing: "off",
+      });
+    });
+
+    it("gives priority to the option over env", async () => {
+      process.env.ARGOS_DIFF = "relaxed";
+      const config = await readDummyConfig({
+        diff: { detectors: [{ colorThreshold: 0, minDiffArea: "1px" }] },
+      });
+      expect(config.diff).toEqual({
+        detectors: [{ colorThreshold: 0, minDiffArea: "1px" }],
+      });
+    });
+
+    it("rejects an unknown preset", async () => {
+      process.env.ARGOS_DIFF = "loose";
+      await expect(readDummyConfig()).rejects.toThrow(
+        'diff: Invalid diff: "loose" is not a preset.',
+      );
+    });
+
+    it("rejects invalid JSON", async () => {
+      process.env.ARGOS_DIFF = '{"detectors":';
+      await expect(readDummyConfig()).rejects.toThrow(
+        "diff: Invalid diff: custom settings must be valid JSON.",
+      );
+    });
+
+    it("rejects invalid custom detectors", async () => {
+      await expect(
+        readDummyConfig({
+          diff: { detectors: [{ colorThreshold: 2, minDiffArea: "1px" }] },
+        }),
+      ).rejects.toThrow(
+        "diff: Invalid diff: detectors[0].colorThreshold must be a number between 0 and 1.",
+      );
+    });
   });
 
   it("reads merge queue pr numbers from env", async () => {

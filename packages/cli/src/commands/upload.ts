@@ -1,6 +1,6 @@
 import type { Command } from "commander";
-import { Option } from "commander";
-import { upload } from "@argos-ci/core";
+import { InvalidArgumentError, Option } from "commander";
+import { parseDiff, upload, type DiffConfig } from "@argos-ci/core";
 import ora from "ora";
 import {
   buildNameOption,
@@ -25,7 +25,7 @@ type UploadOptions = BuildNameOption &
     parallelIndex?: number | undefined;
     referenceBranch?: string | undefined;
     referenceCommit?: string | undefined;
-    threshold?: number | undefined;
+    diff?: DiffConfig | undefined;
     subset?: boolean | undefined;
     ignoreUploadFailures?: boolean | undefined;
   };
@@ -48,6 +48,19 @@ export function getIgnoreUploadFailuresSource(
     return "ARGOS_IGNORE_UPLOAD_FAILURES";
   }
   return null;
+}
+
+/**
+ * Read `--diff`, failing before the upload starts when it is invalid.
+ */
+export function parseDiffArgument(value: string): DiffConfig {
+  try {
+    return parseDiff(value);
+  } catch (error) {
+    throw new InvalidArgumentError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
 }
 
 export function uploadCommand(program: Command) {
@@ -108,9 +121,9 @@ export function uploadCommand(program: Command) {
     )
     .addOption(
       new Option(
-        "--threshold <number>",
-        "Sensitivity threshold between 0 and 1. The higher the threshold, the less sensitive the diff will be. Default to 0.5",
-      ),
+        "--diff <preset|json>",
+        'How screenshots are compared with their baseline, unless one sets its own: a preset ("strict", "sensitive", "standard", "tolerant" or "relaxed") or custom detectors as JSON.\nDefaults to the project settings.\nCan also be set via the ARGOS_DIFF environment variable.',
+      ).argParser(parseDiffArgument),
     )
     .addOption(
       new Option(
@@ -156,7 +169,7 @@ export function uploadCommand(program: Command) {
           referenceBranch: options.referenceBranch,
           referenceCommit: options.referenceCommit,
           mode: options.mode,
-          threshold: options.threshold,
+          diff: options.diff,
           subset: options.subset,
         });
         spinner.succeed(`Build created: ${result.build.url}`);

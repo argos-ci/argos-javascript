@@ -75,9 +75,14 @@ describe("argosScreenshot", () => {
     });
   });
 
-  it("supports threshold option", () => {
+  it("supports diff option", () => {
     cy.visit("cypress/pages/index.html");
-    cy.argosScreenshot("threshold-option", { threshold: 0.2 });
+    cy.argosScreenshot("diff-option", { diff: "relaxed" });
+    cy.readFile(
+      `${Cypress.config("screenshotsFolder")}/${Cypress.spec.name}/argos/diff-option.png.argos.json`,
+    )
+      .its("transient.diff")
+      .should("equal", "relaxed");
   });
 
   it("supports tags option", () => {

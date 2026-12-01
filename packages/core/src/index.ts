@@ -5,3 +5,13 @@ export * from "./media";
 export * from "./mime-type";
 export * from "./upload";
 export * from "./skip";
+export {
+  DIFF_PRESETS,
+  parseDiff,
+  type CustomDiffConfig,
+  type DiffAntialiasing,
+  type DiffArea,
+  type DiffConfig,
+  type DiffDetector,
+  type DiffPreset,
+} from "@argos-ci/util";

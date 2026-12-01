@@ -1,3 +1,5 @@
+import type { DiffConfig } from "./diff";
+
 export type ScreenshotMetadata = {
   /** @description The URL of the page that was screenshotted */
   url?: string | null;
@@ -103,8 +105,8 @@ export type ScreenshotMetadata = {
   } | null;
   // Metadata used to pass informations later removed from metadata.
   transient?: {
-    /** Threshold configured for this screenshot. */
-    threshold?: number;
+    /** Diff settings configured for this screenshot. */
+    diff?: DiffConfig;
     /**
      * Name(s) used to find the comparison baseline, instead of the snapshot's
      * own name. Several names are tried in order: the first one that exists in

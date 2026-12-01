@@ -1,5 +1,6 @@
 export * from "./base-name";
 export * from "./capture-index";
+export * from "./diff";
 export * from "./fs";
 export * from "./git";
 export * from "./introspection";
@@ -9,4 +10,3 @@ export * from "./name";
 export * from "./padding";
 export * from "./playwright-trace";
 export * from "./story";
-export * from "./threshold";

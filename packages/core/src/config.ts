@@ -1,4 +1,5 @@
 import convict from "convict";
+import { parseDiff, validateDiff, type DiffConfig } from "@argos-ci/util";
 import { getCiEnvironment } from "./ci-environment";
 
 const mustBeApiBaseUrl = (value: any) => {
@@ -63,8 +64,6 @@ const toInt = (value: string) => {
   return num;
 };
 
-const toFloat = (value: string) => parseFloat(value);
-
 const toIntArray = (value: string | number[]) => {
   if (Array.isArray(value)) {
     return value;
@@ -90,13 +89,26 @@ convict.addFormat({
 });
 
 convict.addFormat({
-  name: "float-percent",
-  validate: (val) => {
-    if (val !== 0 && (!val || val > 1 || val < 0)) {
-      throw new Error("Must be a float between 0 and 1, inclusive.");
+  name: "diff-config",
+  validate: (value) => {
+    if (value === null) {
+      return;
+    }
+    // Read again to report what is wrong, invalid JSON included.
+    if (typeof value === "string") {
+      parseDiff(value);
+      return;
+    }
+    validateDiff(value);
+  },
+  // A preset name or custom settings as JSON, from `ARGOS_DIFF`.
+  coerce: (value: string) => {
+    try {
+      return parseDiff(value);
+    } catch {
+      return value;
     }
   },
-  coerce: toFloat,
 });
 
 convict.addFormat({
@@ -246,9 +258,9 @@ const schema = {
     default: null,
     nullable: true,
   },
-  threshold: {
-    env: "ARGOS_THRESHOLD",
-    format: "float-percent",
+  diff: {
+    env: "ARGOS_DIFF",
+    format: "diff-config",
     default: null,
     nullable: true,
   },
@@ -411,10 +423,11 @@ export interface Config {
   ciProvider: string | null;
 
   /**
-   * Diff sensitivity threshold between 0 and 1.
-   * Higher values make Argos less sensitive to differences.
+   * How screenshots are compared with their baseline, unless one sets its
+   * own: a preset name or custom detectors. `null` leaves it to the project
+   * settings.
    */
-  threshold: number | null;
+  diff: DiffConfig | null;
 
   /**
    * Base URL to use for preview links.
@@ -500,7 +513,7 @@ export async function readConfig(
       options.referenceBranch || defaultConfig.referenceBranch || null,
     referenceCommit:
       options.referenceCommit || defaultConfig.referenceCommit || null,
-    threshold: options.threshold ?? defaultConfig.threshold ?? null,
+    diff: options.diff ?? defaultConfig.diff ?? null,
     repository: ciEnv?.repository || null,
     originalRepository: ciEnv?.originalRepository || null,
     jobId: ciEnv?.jobId || null,

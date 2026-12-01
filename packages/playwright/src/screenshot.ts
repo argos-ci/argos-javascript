@@ -13,12 +13,13 @@ import {
   type StabilizationContext,
 } from "@argos-ci/browser";
 import {
+  getDiffOption,
   getMetadataPath,
   getScreenshotName,
   normalizeBaseNames,
   resolvePaddingOption,
-  validateThreshold,
   writeMetadata,
+  type DiffConfig,
   type ElementPadding,
   type ScreenshotMetadata,
 } from "@argos-ci/util";
@@ -139,11 +140,16 @@ export type ArgosScreenshotOptions = {
   disableHover?: boolean;
 
   /**
-   * Sensitivity threshold between 0 and 1.
-   * The higher the threshold, the less sensitive the diff will be.
-   * @default 0.5
+   * How this screenshot is compared with its baseline: a preset name or
+   * custom detectors. Wins over the global `diff` and the project settings.
+   * - Presets, from the most sensitive to the least: `"strict"`,
+   *   `"sensitive"`, `"standard"` (default), `"tolerant"`, `"relaxed"`.
+   * - Custom: `{ detectors: [{ colorThreshold, minDiffArea }], antialiasing }`.
+   * @example
+   *    argosScreenshot(page, "chart", { diff: "relaxed" })
+   * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
    */
-  threshold?: number;
+  diff?: DiffConfig;
 
   /**
    * Name, or list of names, to compare this screenshot against instead of its
@@ -269,6 +275,7 @@ export async function argosScreenshot(
   } = options;
 
   const baseNames = normalizeBaseNames(baseName);
+  const diff = getDiffOption(options);
 
   if (!name) {
     throw new Error("The `name` argument is required.");
@@ -341,9 +348,8 @@ export async function argosScreenshot(
       metadata.description = options.description;
     }
 
-    if (options.threshold !== undefined) {
-      validateThreshold(options.threshold);
-      metadata.transient.threshold = options.threshold;
+    if (diff !== undefined) {
+      metadata.transient.diff = diff;
     }
 
     await options.beforeScreenshot?.({

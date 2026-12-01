@@ -14,6 +14,7 @@ import { chunkBySize, mapInChunks } from "./util/chunk";
 import {
   getPlaywrightTracePath,
   readMetadata,
+  type DiffConfig,
   type ScreenshotMetadata,
 } from "@argos-ci/util";
 import { getArgosCoreSDKIdentifier } from "./version";
@@ -23,6 +24,10 @@ import { getSnapshotMimeType } from "./mime-type";
 import { skip } from "./skip";
 import { getBuildCommitDetails } from "./commit-details";
 import { formatPreviewUrl, getPreviewUrlFormatter } from "./preview-url";
+import {
+  warnIfMetadataHasThreshold,
+  warnIfThresholdEnvSet,
+} from "./removed-threshold";
 
 /**
  * Size of the chunks used to process screenshots.
@@ -138,11 +143,15 @@ export interface UploadParameters {
   referenceCommit?: string;
 
   /**
-   * Diff sensitivity threshold between 0 and 1.
-   * Higher values make Argos less sensitive to differences.
-   * @default 0.5
+   * How screenshots are compared with their baseline, unless one sets its
+   * own: a preset name or custom detectors. Without it, the project settings
+   * apply, `"standard"` by default.
+   * Can also be set with the `ARGOS_DIFF` environment variable.
+   * @example "relaxed"
+   * @example { detectors: [{ colorThreshold: 0.1, minDiffArea: "min(10px, 0.01%)" }] }
+   * @see https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#diff-settings
    */
-  threshold?: number;
+  diff?: DiffConfig;
 
   /**
    * Additional build metadata.
@@ -181,7 +190,7 @@ interface Screenshot {
   hash: string;
   optimizedPath: string;
   metadata: ScreenshotMetadata | null;
-  threshold: number | null;
+  diff: DiffConfig | null;
   baseName: string | string[] | null;
   pwTrace: {
     path: string;
@@ -219,6 +228,8 @@ export async function upload(params: UploadParameters): Promise<{
     return { build, screenshots: [] };
   }
 
+  warnIfThresholdEnvSet();
+
   const previewUrlFormatter = getPreviewUrlFormatter({
     option: params.previewUrl,
     baseUrl: config.previewBaseUrl,
@@ -254,7 +265,8 @@ export async function upload(params: UploadParameters): Promise<{
       pwTracePath ? hashFile(pwTracePath) : null,
     ]);
 
-    const threshold = metadata?.transient?.threshold ?? null;
+    const diff = metadata?.transient?.diff ?? null;
+    warnIfMetadataHasThreshold(metadata?.transient);
     const baseName = metadata?.transient?.baseName ?? null;
     const parentName = metadata?.transient?.parentName ?? null;
 
@@ -274,7 +286,7 @@ export async function upload(params: UploadParameters): Promise<{
       hash,
       optimizedPath,
       metadata,
-      threshold,
+      diff,
       baseName,
       parentName,
       pwTrace:
@@ -448,7 +460,7 @@ export async function upload(params: UploadParameters): Promise<{
     name: snapshot.name,
     metadata: snapshot.metadata,
     pwTraceKey: snapshot.pwTrace?.hash ?? null,
-    threshold: snapshot.threshold ?? config?.threshold ?? null,
+    diff: snapshot.diff ?? config.diff ?? null,
     baseName: snapshot.baseName,
     parentName: snapshot.parentName,
     contentType: snapshot.contentType,
