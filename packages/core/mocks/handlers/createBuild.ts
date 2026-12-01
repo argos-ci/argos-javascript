@@ -16,6 +16,7 @@ type CreateBuildRequestBody = {
     sha: string;
     title: string;
     authorName?: string | null;
+    authorEmail?: string | null;
   } | null;
 };
 type CreateBuildResponseBody = {

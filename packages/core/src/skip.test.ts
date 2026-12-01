@@ -60,7 +60,11 @@ describe("#skip", () => {
   it("describes the commit", async () => {
     // The CI running the tests would otherwise provide a pull request head.
     vi.stubEnv("GITHUB_ACTIONS", "");
-    const details = { title: "feat: add a button", authorName: "Ada Lovelace" };
+    const details = {
+      title: "feat: add a button",
+      authorName: "Ada Lovelace",
+      authorEmail: "ada@example.com",
+    };
     vi.mocked(readCommitDetails).mockReturnValue(details);
 
     await skip(params);

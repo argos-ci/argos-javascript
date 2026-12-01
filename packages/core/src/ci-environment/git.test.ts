@@ -507,30 +507,64 @@ describe("#readCommitDetails", () => {
       name: "a message with a body",
       message: "feat: add a button\n\nIt submits the form.",
       author: "Argos Test",
-      expected: { title: "feat: add a button", authorName: "Argos Test" },
+      email: "test@argos-ci.com",
+      expected: {
+        title: "feat: add a button",
+        authorName: "Argos Test",
+        authorEmail: "test@argos-ci.com",
+      },
     },
     {
       name: "a first paragraph on several lines",
       message: "fix the header\nand the footer",
       author: "Argos Test",
-      expected: { title: "fix the header", authorName: "Argos Test" },
+      email: "test@argos-ci.com",
+      expected: {
+        title: "fix the header",
+        authorName: "Argos Test",
+        authorEmail: "test@argos-ci.com",
+      },
     },
     {
       name: "non-ASCII text",
       message: "fix: café ☕",
       author: "Zoë Ñandú",
-      expected: { title: "fix: café ☕", authorName: "Zoë Ñandú" },
+      email: "zoë@exämple.com",
+      expected: {
+        title: "fix: café ☕",
+        authorName: "Zoë Ñandú",
+        authorEmail: "zoë@exämple.com",
+      },
     },
     {
       name: "an empty message",
       message: "",
       author: "Argos Test",
-      expected: { title: "", authorName: "Argos Test" },
+      email: "test@argos-ci.com",
+      expected: {
+        title: "",
+        authorName: "Argos Test",
+        authorEmail: "test@argos-ci.com",
+      },
     },
-  ])("reads $name", ({ message, author, expected }) => {
+    {
+      // git records it as `Argos Test <>`.
+      name: "an author without an email",
+      message: "chore: anonymous",
+      author: "Argos Test",
+      email: "",
+      expected: {
+        title: "chore: anonymous",
+        authorName: "Argos Test",
+        authorEmail: null,
+      },
+    },
+  ])("reads $name", ({ message, author, email, expected }) => {
     git(
       "-c",
       `user.name=${author}`,
+      "-c",
+      `user.email=${email}`,
       "commit",
       "--allow-empty",
       "--allow-empty-message",
@@ -560,6 +594,7 @@ describe("#readCommitDetails", () => {
     expect(readCommitDetails(git("rev-parse", "HEAD"))).toEqual({
       title: "signed",
       authorName: "Argos Test",
+      authorEmail: "test@argos-ci.com",
     });
   });
 

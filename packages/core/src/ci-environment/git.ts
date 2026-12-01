@@ -1,6 +1,7 @@
 import { execFile, execFileSync, execSync } from "node:child_process";
 import { promisify } from "node:util";
 import pRetry from "p-retry";
+
 import { debug, isDebugEnabled } from "../debug";
 
 const execFileAsync = promisify(execFile);
@@ -427,14 +428,16 @@ function readCommitParents(sha: string): string[] | null {
 }
 
 /**
- * Read the title (the first line of the message) and the author name of a
- * commit from the local history. Returns `null` when the commit is not
- * available locally: it is never fetched, since Argos can read it from the
- * repository instead.
+ * Read the title (the first line of the message), the author name and the
+ * author email of a commit from the local history. Returns `null` when the
+ * commit is not available locally: it is never fetched, since Argos can read
+ * it from the repository instead.
  */
-export function readCommitDetails(
-  sha: string,
-): { title: string; authorName: string | null } | null {
+export function readCommitDetails(sha: string): {
+  title: string;
+  authorName: string | null;
+  authorEmail: string | null;
+} | null {
   try {
     const raw = execFileSync(
       "git",
@@ -447,7 +450,7 @@ export function readCommitDetails(
         // The raw message rather than `%s`, which joins the lines of the first
         // paragraph: Argos keeps the first line when it reads the commit
         // itself.
-        "--format=%an%x00%B",
+        "--format=%an%x00%ae%x00%B",
         "--end-of-options",
         sha,
         "--",
@@ -459,10 +462,16 @@ export function readCommitDetails(
       },
     );
     const output = raw.toString();
-    const separatorIndex = output.indexOf("\0");
-    const authorName = output.slice(0, separatorIndex);
-    const [title = ""] = output.slice(separatorIndex + 1).split("\n", 1);
-    return { title, authorName: authorName || null };
+    const nameEnd = output.indexOf("\0");
+    const emailEnd = output.indexOf("\0", nameEnd + 1);
+    const authorName = output.slice(0, nameEnd);
+    const authorEmail = output.slice(nameEnd + 1, emailEnd);
+    const [title = ""] = output.slice(emailEnd + 1).split("\n", 1);
+    return {
+      title,
+      authorName: authorName || null,
+      authorEmail: authorEmail || null,
+    };
   } catch (error) {
     debug(`Failed to read the details of ${sha}`, getGitErrorOutput(error));
     return null;
