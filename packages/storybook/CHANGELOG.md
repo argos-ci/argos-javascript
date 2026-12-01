@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.0.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%406.5.5...%40argos-ci%2Fstorybook%407.0.0) (2026-12-01)
+
+### Features
+
+* **storybook:** set diff settings per story with parameters.argos.diff ([ff39973](https://github.com/argos-ci/argos-javascript/commit/ff39973b60fba72ba243e5ca7d8440a5aab9b5ab))
+
+### BREAKING CHANGES
+
+* **storybook:** the `threshold` screenshot option is removed, replaced by
+  `diff`. Replace `threshold: t` with the nearest preset: 0 is "strict", 0.33 is
+  "sensitive", 0.5 is "standard" (the default), 0.67 is "tolerant" and 1 is
+  "relaxed". For any other value, use custom detectors. Set it for one story
+  with `parameters.argos.diff`.
+
+
 ## [6.5.5](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%406.5.4...%40argos-ci%2Fstorybook%406.5.5) (2026-12-01)
 
 **Note:** Version bump only for package @argos-ci/storybook

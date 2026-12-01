@@ -1,7 +1,7 @@
 {
   "name": "@argos-ci/cypress",
   "description": "Cypress SDK for visual testing with Argos.",
-  "version": "7.6.5",
+  "version": "8.0.0",
   "author": "Smooth Code",
   "license": "MIT",
   "repository": {

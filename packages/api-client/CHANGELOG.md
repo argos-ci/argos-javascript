@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.39.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.38.0...%40argos-ci%2Fapi-client%400.39.0) (2026-12-01)
+
+### Features
+
+* **api-client:** accept diff settings for screenshots and projects ([0a73d16](https://github.com/argos-ci/argos-javascript/commit/0a73d1640c5851ebad6b0070276eea2c938f3ec9))
+* **api-client:** accept the commit author email when creating a build ([eda6f52](https://github.com/argos-ci/argos-javascript/commit/eda6f52c15a8816c952aa54a73c36f7c805c43f5)), closes [argos-ci/argos#2882](https://github.com/argos-ci/argos/issues/2882)
+
+
 # [0.38.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.37.0...%40argos-ci%2Fapi-client%400.38.0) (2026-12-01)
 
 ### Features

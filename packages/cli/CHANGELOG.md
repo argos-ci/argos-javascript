@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.0.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%406.16.2...%40argos-ci%2Fcli%407.0.0) (2026-12-01)
+
+### Bug Fixes
+
+* name project tokens in errors and fix the --ignore example ([8b8a9c9](https://github.com/argos-ci/argos-javascript/commit/8b8a9c9a47533835ee0f53d6713d91509f973af9))
+
+### Features
+
+* replace threshold with diff settings ([c38b35f](https://github.com/argos-ci/argos-javascript/commit/c38b35ffddc488b3594d59cb5a210a067c63df31))
+
+### BREAKING CHANGES
+
+* `threshold` is removed, replaced by `diff`: the `threshold`
+  screenshot and upload option becomes `diff`, `--threshold` becomes `--diff`
+  and `ARGOS_THRESHOLD` becomes `ARGOS_DIFF`. To migrate, replace `threshold: t`
+  with the nearest preset: 0 is "strict", 0.33 is "sensitive", 0.5 is "standard"
+  (the default, so you can drop it), 0.67 is "tolerant" and 1 is "relaxed". For
+  any other value, use custom detectors:
+  `diff: { detectors: [{ colorThreshold: 0.1, minDiffArea: "10px" }] }`.
+
+
 ## [6.16.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%406.16.1...%40argos-ci%2Fcli%406.16.2) (2026-12-01)
 
 **Note:** Version bump only for package @argos-ci/cli
