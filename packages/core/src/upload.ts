@@ -17,14 +17,11 @@ import {
   type ScreenshotMetadata,
 } from "@argos-ci/util";
 import { getArgosCoreSDKIdentifier } from "./version";
-import {
-  getMergeBaseCommitSha,
-  listAncestorCommits,
-  readCommitDetails,
-} from "./ci-environment";
+import { getMergeBaseCommitSha, listAncestorCommits } from "./ci-environment";
 import { resolveBaseline, PARENT_COMMITS_LIMIT } from "./find-reference-commit";
 import { getSnapshotMimeType } from "./mime-type";
 import { skip } from "./skip";
+import { getBuildCommitDetails } from "./commit-details";
 import { formatPreviewUrl, getPreviewUrlFormatter } from "./preview-url";
 
 /**
@@ -361,9 +358,7 @@ export async function upload(params: UploadParameters): Promise<{
   // Read after resolving the baseline: on a GitHub Actions pull request, the
   // shallow checkout only has the pull request head once the test-merge
   // commit's parents are fetched.
-  const commitDetailsSha = config.prHeadCommit ?? config.commit;
-  const commitDetails = readCommitDetails(commitDetailsSha);
-  debug("Commit details", commitDetails);
+  const commitDetails = getBuildCommitDetails(config);
 
   // Create build
   debug("Creating build");
@@ -394,9 +389,7 @@ export async function upload(params: UploadParameters): Promise<{
       pwTraceKeys,
       prNumber: config.prNumber,
       prHeadCommit: config.prHeadCommit,
-      commitDetails: commitDetails
-        ? { sha: commitDetailsSha, ...commitDetails }
-        : undefined,
+      commitDetails,
       referenceBranch: config.referenceBranch,
       referenceCommit,
       parentCommits,

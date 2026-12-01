@@ -2,6 +2,16 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { createBuildRequests } from "../mocks/handlers/createBuild";
 import { setupMockServer } from "../mocks/server";
 import { skip } from "./skip";
+import { readCommitDetails } from "./ci-environment";
+import type * as CiEnvironment from "./ci-environment";
+
+vi.mock("./ci-environment", async (importOriginal) => {
+  const original = await importOriginal<typeof CiEnvironment>();
+  return {
+    ...original,
+    readCommitDetails: vi.fn(original.readCommitDetails),
+  };
+});
 
 setupMockServer();
 
@@ -19,6 +29,7 @@ describe("#skip", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.mocked(readCommitDetails).mockReset();
   });
 
   it("marks the build as skipped", async () => {
@@ -44,5 +55,21 @@ describe("#skip", () => {
 
     expect(createBuildRequests).toHaveLength(1);
     expect(createBuildRequests[0]).not.toHaveProperty("project");
+  });
+
+  it("describes the commit", async () => {
+    // The CI running the tests would otherwise provide a pull request head.
+    vi.stubEnv("GITHUB_ACTIONS", "");
+    const details = { title: "feat: add a button", authorName: "Ada Lovelace" };
+    vi.mocked(readCommitDetails).mockReturnValue(details);
+
+    await skip(params);
+
+    expect(createBuildRequests).toEqual([
+      expect.objectContaining({
+        skipped: true,
+        commitDetails: { sha: params.commit, ...details },
+      }),
+    ]);
   });
 });
