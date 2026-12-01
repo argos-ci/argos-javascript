@@ -481,7 +481,11 @@ describe("#upload", () => {
   describe("commit details", () => {
     const commit = "f16f980bd17cccfa93a1ae7766727e67950773d0";
     const prHeadCommit = "0b2c4b3f5e8d4a6c9e1f7a3b5d8c2e4f6a9b1c3d";
-    const details = { title: "feat: add a button", authorName: "Ada Lovelace" };
+    const details = {
+      title: "feat: add a button",
+      authorName: "Ada Lovelace",
+      authorEmail: "ada@example.com",
+    };
 
     beforeEach(() => {
       // The CI running the tests would otherwise provide a pull request head.
