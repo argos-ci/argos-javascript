@@ -2112,9 +2112,44 @@ export interface components {
                 tags?: string[];
             } | null;
             pwTraceKey?: string | null;
+            /**
+             * @deprecated
+             * @description Deprecated: use `diff`. Diff sensitivity between 0 and 1, where 0.5 is the `standard` preset.
+             */
             threshold?: number | null;
+            /** @description How this screenshot is compared with its baseline: a preset name or custom detectors. Without it, the project's settings apply. */
+            diff?: components["schemas"]["DiffConfig"] | null;
             /** @description Content type of the snapshot file */
             contentType?: string;
+        };
+        /** @description How screenshots are compared: a preset name, or custom settings with `detectors`, never both. */
+        DiffConfig: components["schemas"]["DiffPreset"] | components["schemas"]["CustomDiffConfig"];
+        /**
+         * @description Named diff settings, from the most sensitive to the least: `strict` reports every changed pixel, `standard` is the default, `relaxed` suits charts, maps and photos.
+         * @enum {string}
+         */
+        DiffPreset: "strict" | "sensitive" | "standard" | "tolerant" | "relaxed";
+        /** @description Diff settings chosen detector by detector. */
+        CustomDiffConfig: {
+            /** @description A screenshot is reported as changed when any detector fires. When several fire, the mask comes from the one that found the most pixels. */
+            detectors: components["schemas"]["DiffDetector"][];
+            /**
+             * @description How pixels that differ only by anti-aliasing are told apart: "classic" (default) ignores them the way Argos always has, "subpixel" also sees through re-hinted text and edges over gradients but reports recolored edges, "off" counts every pixel.
+             * @enum {string}
+             */
+            antialiasing?: "classic" | "subpixel" | "off";
+        };
+        /** @description Fires when at least `minDiffArea` of the image changed color by more than `colorThreshold`. */
+        DiffDetector: {
+            /** @description How much a pixel's color must change to count, from 0 (any change) to 1 (nothing counts). Brightness counts most and blue least: for grays, 0.15 is a step of 40 out of 255. */
+            colorThreshold: number;
+            /**
+             * @description How much of the image must differ for the detector to fire: a pixel count like "20px", a share of the compared image like "0.5%", or the smaller of both like "min(20px, 0.02%)". Pixels are pixels of the screenshot file. A change of exactly this size is reported.
+             * @example 20px
+             * @example 0.5%
+             * @example min(20px, 0.02%)
+             */
+            minDiffArea: string;
         };
         /** @description Build metadata */
         BuildMetadata: {
@@ -2387,6 +2422,8 @@ export interface components {
             deploymentAuth: components["schemas"]["DeploymentAuth"];
             defaultUserLevel: components["schemas"]["ProjectUserLevel"] | null;
             ignoreConfig: components["schemas"]["IgnoreConfigOutput"];
+            /** @description How the project's screenshots are compared, unless the SDK sets it for a screenshot. `standard` by default. */
+            diffConfig: components["schemas"]["DiffConfig"];
         };
         /** @description Account */
         Account: {
@@ -7647,6 +7684,8 @@ export interface operations {
                     /** @description Access given to team members that are not contributors on this project. `null` gives them none. */
                     defaultUserLevel?: components["schemas"]["ProjectUserLevel"] | null;
                     ignoreConfig?: components["schemas"]["IgnoreConfig"];
+                    /** @description How the project's screenshots are compared: a preset name or custom detectors. The SDK can still set it for a screenshot. `null` restores the default (`standard`). Changing it changes the masks of new diffs, so ignored changes stop matching until they are ignored again. */
+                    diffConfig?: components["schemas"]["DiffConfig"] | null;
                     deploymentEnabled?: boolean;
                     deploymentAuth?: components["schemas"]["DeploymentAuth"];
                     /** @description Turn GitHub deployments on or off. When `true`, Argos reports each deployment to the linked GitHub repository as a GitHub deployment. */
