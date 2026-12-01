@@ -72,8 +72,16 @@ export async function storybookArgosScreenshot<Handler extends Page | Frame>(
    */
   options?: ArgosScreenshotOptions,
 ) {
+  const argosParameters = getArgosParameters(context.story.parameters);
+  // The story's own setting wins over the plugin's, which applies to every
+  // story.
+  const storyOptions: ArgosScreenshotOptions | undefined =
+    argosParameters?.diff !== undefined
+      ? { ...options, diff: argosParameters.diff }
+      : options;
+
   const argosOptions = {
-    ...options,
+    ...storyOptions,
     // Disable aria-busy stabilization by default
     stabilize: options?.stabilize ?? {
       waitForAriaBusy: false,
@@ -92,7 +100,6 @@ export async function storybookArgosScreenshot<Handler extends Page | Frame>(
     story: getStoryMetadata(context.story),
   };
 
-  const argosParameters = getArgosParameters(context.story.parameters);
   const modes = argosParameters?.modes;
 
   const allAttachments: ArgosAttachment[] = [];
@@ -173,7 +180,7 @@ export async function storybookArgosScreenshot<Handler extends Page | Frame>(
         mode: currentMode,
         browserName: context.browserName,
       }),
-      options,
+      storyOptions,
     );
   }
 
