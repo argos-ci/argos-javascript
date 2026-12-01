@@ -2,8 +2,8 @@ packages:
   - packages/*
 
 catalog:
-  '@types/node': ^22.20.5
-  vitest: ^5.1.0
+  '@types/node': ^22.20.7
+  vitest: ^5.1.2
 
 allowBuilds:
   '@parcel/watcher': false
@@ -24,6 +24,11 @@ overrides:
   esbuild: ^0.25.10
   form-data: ^4.0.6
   follow-redirects: ^1.16.1
+  # glob and minimatch only fixed their advisories in new majors (glob 14.0.6,
+  # minimatch 11.0.1). The ranges leave glob 7 and minimatch 3 and 5 alone:
+  # they are not affected, and their callers rely on APIs the new majors drop.
+  'glob@>=9.0.0 <14.0.6': ^14.0.7
+  'minimatch@>=7.0.0 <11.0.1': ^11.0.9
   serialize-javascript: ^7.0.3
   source-map-js: ^1.2.2
   tar: ^7.5.16
@@ -58,3 +63,9 @@ patchedDependencies:
   # in @sigstore/sign 5.1.0, but sigstore 5.0.1 still passes `false` explicitly.
   # Drop once a sigstore release stops overriding that default.
   sigstore@5.0.1: patches/sigstore@5.0.1.patch
+  # The minimatch override above gives typedoc minimatch 11, which removed
+  # `Minimatch#matchOne()`. typedoc calls it while walking the directories of
+  # an entry point, so `typedoc` crashes. The patch uses the public
+  # `match(path, partial)` instead, which runs the same check for each pattern.
+  # Drop once https://github.com/TypeStrong/typedoc/issues/3150 is fixed.
+  typedoc@0.28.20: patches/typedoc@0.28.20.patch

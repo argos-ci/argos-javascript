@@ -49,11 +49,11 @@
     "fast-glob": "^3.3.3",
     "mime-types": "^3.0.2",
     "p-retry": "^8.0.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "tmp": "^0.2.7"
   },
   "devDependencies": {
-    "@octokit/webhooks": "^14.2.0",
+    "@octokit/webhooks": "^14.3.0",
     "@types/convict": "^6.1.6",
     "@types/debug": "^4.1.13",
     "@types/mime-types": "^3.0.1",
