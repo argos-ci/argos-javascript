@@ -77,12 +77,21 @@ describe("argosScreenshot", () => {
 
   it("supports diff option", () => {
     cy.visit("cypress/pages/index.html");
-    cy.argosScreenshot("diff-option", { diff: "relaxed" });
-    cy.readFile(
-      `${Cypress.config("screenshotsFolder")}/${Cypress.spec.name}/argos/diff-option.png.argos.json`,
-    )
-      .its("transient.diff")
-      .should("equal", "relaxed");
+    // The metadata sits next to the screenshot Argos uploads, which is a copy
+    // outside `screenshotsFolder` when the upload is on.
+    let screenshotPath: string | undefined;
+    cy.argosScreenshot("diff-option", {
+      diff: "relaxed",
+      onAfterScreenshot: (_$el, props) => {
+        screenshotPath = props.path;
+      },
+    });
+    cy.then(() => {
+      expect(screenshotPath).to.be.a("string");
+      cy.readFile(`${screenshotPath}.argos.json`)
+        .its("transient.diff")
+        .should("equal", "relaxed");
+    });
   });
 
   it("supports tags option", () => {
