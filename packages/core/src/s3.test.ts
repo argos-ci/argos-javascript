@@ -109,9 +109,11 @@ describe("#uploadFileWithPresignedPost", () => {
 
   it("does not retry a file it cannot read", async () => {
     const attempts = mockUploads("a", []);
+    // Not the message: Node words it differently across versions
+    // ("ENOENT: no such file or directory" or "Unable to open file as blob").
     await expect(
       uploadFileWithPresignedPost(createInput("a", "missing.png")),
-    ).rejects.toThrow("Unable to open file as blob");
+    ).rejects.toThrow();
     expect(attempts.count).toBe(0);
   });
 
