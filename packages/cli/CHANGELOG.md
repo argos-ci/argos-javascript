@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.0.0...%40argos-ci%2Fcli%407.0.1) (2026-12-02)
+
+**Note:** Version bump only for package @argos-ci/cli
+
+
+
+
+
 # [7.0.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%406.16.2...%40argos-ci%2Fcli%407.0.0) (2026-12-01)
 
 ### Bug Fixes

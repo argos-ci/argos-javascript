@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.0.0...%40argos-ci%2Fcore%407.0.1) (2026-12-02)
+
+### Bug Fixes
+
+* **core:** retry file uploads to S3 ([29399be](https://github.com/argos-ci/argos-javascript/commit/29399beedc8414b21e656b2476f4cc3d84d225ad))
+* **core:** send GitLab merge request metadata ([e47f7fb](https://github.com/argos-ci/argos-javascript/commit/e47f7fb6bc638314744cb0aede2d751463844166))
+
+
 # [7.0.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%406.11.0...%40argos-ci%2Fcore%407.0.0) (2026-12-01)
 
 ### Bug Fixes

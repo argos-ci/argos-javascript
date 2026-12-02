@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.0.0...%40argos-ci%2Fstorybook%407.1.0) (2026-12-02)
+
+### Features
+
+* **storybook:** let stories detect an Argos capture with isArgos() ([53239d7](https://github.com/argos-ci/argos-javascript/commit/53239d70d20a1126fee060c2b1a78c9a17d7183b))
+
+
 # [7.0.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%406.5.5...%40argos-ci%2Fstorybook%407.0.0) (2026-12-01)
 
 ### Features
