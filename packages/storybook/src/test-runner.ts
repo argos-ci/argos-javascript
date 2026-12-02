@@ -10,11 +10,27 @@ import {
   type FitToContent,
 } from "./utils/parameters";
 import { hasPlay, mergeTags } from "./utils/storyMetadata";
+import { ARGOS_CAPTURE_GLOBAL, markArgosCapture } from "./utils/capture";
 
 export type { ArgosStorybookParameters } from "./utils/parameters";
 export type { ArgosScreenshotOptions };
 
 const DEFAULT_PLAYWRIGHT_VIEWPORT_SIZE = { width: 1280, height: 720 };
+
+/**
+ * Let the story detect the Argos capture with `isArgos()`. Call it from the
+ * `preVisit` hook, which runs right before the Test Runner renders the story.
+ *
+ * @example argosPreVisit(page)
+ */
+export async function argosPreVisit(
+  /**
+   * Playwright `page` object.
+   */
+  page: Page,
+) {
+  await page.evaluate(markArgosCapture, ARGOS_CAPTURE_GLOBAL);
+}
 
 /**
  * Stabilize the UI and takes a screenshot of the application under test.

@@ -59,6 +59,45 @@ export const Example: Story = {
 
 > Using the [Storybook Test Runner](https://storybook.js.org/docs/writing-tests/integrations/test-runner) instead? Import `argosScreenshot` from `@argos-ci/storybook/test-runner` and call it from the `postVisit` hook. See the [Test Runner quickstart](https://argos-ci.com/docs/quickstart/storybook-quickstart/storybook-test-runner-quickstart).
 
+## Detect Argos captures
+
+`isArgos()` tells whether a story is rendered for an Argos capture, so the preview or your components can turn off animations, randomness or live data. It replaces Chromatic's `isChromatic()`.
+
+```tsx
+// .storybook/preview.tsx
+import { isArgos } from "@argos-ci/storybook";
+
+const preview: Preview = {
+  decorators: [
+    // Skip Framer Motion animations in Argos screenshots.
+    (Story) => (
+      <MotionConfig reducedMotion={isArgos() ? "always" : "user"}>
+        <Story />
+      </MotionConfig>
+    ),
+  ],
+};
+```
+
+Read it while the story renders (in a decorator, a loader or a component), not when a module loads. It is `true` in every story the Vitest plugin captures. With the Test Runner, also call `argosPreVisit` from the `preVisit` hook:
+
+```ts
+// .storybook/test-runner.ts
+import {
+  argosPreVisit,
+  argosScreenshot,
+} from "@argos-ci/storybook/test-runner";
+
+const config: TestRunnerConfig = {
+  async preVisit(page) {
+    await argosPreVisit(page);
+  },
+  async postVisit(page, context) {
+    await argosScreenshot(page, context);
+  },
+};
+```
+
 ## Compatibility
 
 `@argos-ci/storybook` supports Storybook 8 through 11, including the 11 pre-releases. Screenshots can be taken with the [Vitest addon](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon) (Storybook 9 or later, Vitest 4 or 5) or with the [Storybook Test Runner](https://storybook.js.org/docs/writing-tests/integrations/test-runner) (Storybook 8 or later).

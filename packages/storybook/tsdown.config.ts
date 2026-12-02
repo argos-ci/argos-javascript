@@ -2,6 +2,13 @@ import { defineConfig } from "tsdown";
 
 export default defineConfig([
   {
+    // `isArgos()`, imported by the preview and app code: CommonJS too, for app
+    // tests run by Jest.
+    entry: ["src/index.ts"],
+    dts: true,
+    format: ["esm", "cjs"],
+  },
+  {
     entry: ["src/test-runner.ts"],
     dts: true,
     format: ["esm"],
@@ -23,7 +30,7 @@ export default defineConfig([
     },
   },
   {
-    entry: ["src/vitest-setup-file.ts", "src/vitest-setup-channel-file.ts"],
+    entry: ["src/vitest-setup-file.ts", "src/vitest-setup-preview-file.ts"],
     dts: false,
     format: ["esm"],
     deps: {

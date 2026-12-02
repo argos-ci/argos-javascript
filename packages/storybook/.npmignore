@@ -1,4 +1,8 @@
 /*
+!dist/index.cjs
+!dist/index.d.cts
+!dist/index.d.mts
+!dist/index.mjs
 !dist/test-runner.cjs
 !dist/test-runner.d.mts
 !dist/test-runner.mjs
