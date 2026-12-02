@@ -14,7 +14,7 @@ export interface CiEnvironment {
   key: string | null;
 
   /**
-   * The commit SHA1 being built.
+   * The commit SHA being built.
    */
   commit: string | null;
 
@@ -60,7 +60,7 @@ export interface CiEnvironment {
   prNumber: number | null;
 
   /**
-   * The commit SHA1 of the head commit of the pull request if the current job is building a PR.
+   * The commit SHA of the head commit of the pull request if the current job is building a PR.
    * Argos posts the build status on it instead of `commit`.
    */
   prHeadCommit: string | null;

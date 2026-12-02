@@ -1,6 +1,7 @@
 import convict from "convict";
 import { parseDiff, validateDiff, type DiffConfig } from "@argos-ci/util";
 import { getCiEnvironment } from "./ci-environment";
+import { isCommitSha } from "./ci-environment/git";
 
 const mustBeApiBaseUrl = (value: any) => {
   const URL_REGEX =
@@ -12,12 +13,10 @@ const mustBeApiBaseUrl = (value: any) => {
 };
 
 const mustBeCommit = (value: any) => {
-  const SHA1_REGEX = /^[0-9a-f]{40}$/;
-
-  if (!SHA1_REGEX.test(value)) {
-    const SHA1_SHORT_REGEX = /^[0-9a-f]{7}$/;
-    if (SHA1_SHORT_REGEX.test(value)) {
-      throw new Error("Short SHA1 is not allowed");
+  if (!isCommitSha(value)) {
+    const SHORT_SHA_REGEX = /^[0-9a-f]{7}$/;
+    if (SHORT_SHA_REGEX.test(value)) {
+      throw new Error("Short SHA is not allowed");
     }
     throw new Error("Invalid commit");
   }
