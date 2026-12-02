@@ -1190,6 +1190,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{owner}/{project}/builds/{buildNumber}/diff-reruns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rerun a build's comparisons with other diff settings
+         * @description Compare a build's snapshots again with other diff settings, to see which would start or stop being reported as changed. The build, its diffs and its review stay as they are. Only snapshots whose image differs from its baseline are compared, changes first, up to 100. Asking again with the same settings returns the same rerun. The response waits for the rerun to complete, up to `wait` seconds: until then, get it again.
+         */
+        post: operations["createDiffRerun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/builds/{buildNumber}/diff-reruns/{rerunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a rerun of a build's comparisons
+         * @description Get a rerun started with `createDiffRerun`. The response waits for the rerun to complete, up to `wait` seconds.
+         */
+        get: operations["getDiffRerun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{owner}/{project}/changes/{changeId}/ignore": {
         parameters: {
             query?: never;
@@ -3282,6 +3322,49 @@ export interface components {
             ignored: boolean;
             /** @description Number of times this change has been seen over the metrics period. A high count for a recurring change is a strong flakiness signal. */
             occurrences: number;
+        };
+        /** @description A build's comparisons run again with other diff settings, without changing the build. */
+        DiffRerun: {
+            id: string;
+            /**
+             * @description `pending` until a worker picks the rerun up, `running` while it compares, then `complete` or `error`.
+             * @enum {string}
+             */
+            status: "pending" | "running" | "complete" | "error";
+            diff: components["schemas"]["DiffConfig"];
+            /** @description Snapshots whose image differs from its baseline: the ones other settings could report differently. `null` until the rerun completes. */
+            total: number | null;
+            /** @description Snapshots left out once the rerun reached its limit of 100. `null` until the rerun completes. */
+            skipped: number | null;
+            /** @description The snapshots compared again, changes first. `null` until the rerun completes. */
+            snapshots: components["schemas"]["DiffRerunSnapshot"][] | null;
+            /** @description Date the rerun was created. */
+            createdAt: string;
+        };
+        /** @description A snapshot compared again */
+        DiffRerunSnapshot: {
+            /** @description The snapshot's ID, the one the build's diffs list. */
+            id: string;
+            /** @description Name of the snapshot. */
+            name: string;
+            /** @description Whether the build reports the snapshot as changed. */
+            changedBefore: boolean;
+            /** @description Whether the snapshot would be reported as changed with the rerun's `diff`. `null` when it could not be compared: see `outcome`. */
+            changed: boolean | null;
+            /**
+             * @description `compared`, `unavailable` when an image of the pair is no longer in storage, or `too-large` when the pair takes more memory than a rerun allows.
+             * @enum {string}
+             */
+            outcome: "compared" | "unavailable" | "too-large";
+            /** @description Share of the image that differs with the rerun's `diff`, from 0 to 1. */
+            score: number | null;
+            /** @description What each detector saw, in the order of the `diff` settings' detectors (a preset's included). */
+            detectors: {
+                /** @description Whether this detector fired. */
+                reported: boolean;
+                /** @description Share of the image over the detector's `colorThreshold`, from 0 to 1. */
+                score: number;
+            }[] | null;
         };
         /** @description The review requests standing on a build. */
         BuildReviewers: {
@@ -9005,6 +9088,188 @@ export interface operations {
                         pageInfo: components["schemas"]["PageInfo"];
                         results: components["schemas"]["SnapshotDiff"][];
                     };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createDiffRerun: {
+        parameters: {
+            query?: {
+                /** @description Seconds to wait for the rerun to complete before answering, from 0 to 20. Defaults to 20. */
+                wait?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The diff settings to compare with: a preset name or custom detectors. They apply to every snapshot of the build, including those whose SDK set their own. */
+                    diff: components["schemas"]["DiffConfig"];
+                };
+            };
+        };
+        responses: {
+            /** @description The rerun these settings already have */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffRerun"];
+                };
+            };
+            /** @description The rerun just started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffRerun"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDiffRerun: {
+        parameters: {
+            query?: {
+                /** @description Seconds to wait for the rerun to complete before answering, from 0 to 20. Defaults to 20. */
+                wait?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+                /** @description The rerun's ID */
+                rerunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rerun */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffRerun"];
                 };
             };
             /** @description Invalid parameters */

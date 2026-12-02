@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import { registerBuildDownload } from "./download";
 import { registerBuildGet } from "./get";
 import { registerBuildList } from "./list";
+import { registerBuildRerunDiff } from "./rerun-diff";
 import { registerBuildSnapshots } from "./snapshots";
 import {
   registerBuildSubscribe,
@@ -16,6 +17,7 @@ export function buildCommand(program: Command) {
   registerBuildGet(build);
   registerBuildSnapshots(build);
   registerBuildDownload(build);
+  registerBuildRerunDiff(build);
   registerBuildSubscribe(build);
   registerBuildUnsubscribe(build);
 }
