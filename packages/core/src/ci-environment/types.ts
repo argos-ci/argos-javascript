@@ -61,6 +61,7 @@ export interface CiEnvironment {
 
   /**
    * The commit SHA1 of the head commit of the pull request if the current job is building a PR.
+   * Argos posts the build status on it instead of `commit`.
    */
   prHeadCommit: string | null;
 

@@ -407,6 +407,49 @@ export async function getCommitParents(sha: string): Promise<string[] | null> {
 }
 
 /**
+ * Get the head of the base branch merged into a merge commit that the CI
+ * created to run a pull request: GitHub's test-merge commit, or GitLab's merged
+ * results commit.
+ *
+ * Such a commit merges the pull request head (second parent) into the head of
+ * the base branch (first parent). The screenshots of a build running on it
+ * contain the base branch changes up to that head, so that head is the commit
+ * to compare the build against. Comparing against the merge base instead
+ * reports every visual change merged into the base branch since the pull
+ * request branch was created as a change of the pull request.
+ *
+ * Returns `null` when the build does not run on such a commit: `sha` is not
+ * checked out (the screenshots are produced from the checkout), it is not a
+ * merge commit, or its second parent is not `pullRequestHead`. Pass `null` as
+ * `pullRequestHead` when the CI already tells the merge commit apart from a
+ * merge the author made.
+ */
+export async function getMergeCommitBaseSha(input: {
+  sha: string;
+  pullRequestHead: string | null;
+}): Promise<string | null> {
+  const { sha, pullRequestHead } = input;
+
+  if (head() !== sha) {
+    debug(`Not running on the checked out commit ${sha}, ignoring it`);
+    return null;
+  }
+
+  const parents = await getCommitParents(sha);
+  if (parents?.length !== 2) {
+    debug(`${sha} is not a merge commit, ignoring it`);
+    return null;
+  }
+
+  if (pullRequestHead && parents[1] !== pullRequestHead) {
+    debug(`${sha} does not merge ${pullRequestHead}, ignoring it`);
+    return null;
+  }
+
+  return parents[0] ?? null;
+}
+
+/**
  * Read the parent commits of a commit from the local history. Returns `null`
  * when the commit is unknown, and an empty array when it has no parent — a root
  * commit, or a commit at the boundary of a shallow history, where git hides the
