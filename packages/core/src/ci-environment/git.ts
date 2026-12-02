@@ -17,6 +17,16 @@ const execFileAsync = promisify(execFile);
 //   ssh:// and file:// origins (GHSA-v58q-fvq4-9vh4).
 
 /**
+ * Whether a value is a full commit SHA: 40 characters in a SHA-1 repository,
+ * 64 in a SHA-256 one (the default object format from Git 3).
+ */
+export function isCommitSha(value: unknown): value is string {
+  return (
+    typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value)
+  );
+}
+
+/**
  * Check if the current directory is a git repository.
  */
 export function checkIsGitRepository() {

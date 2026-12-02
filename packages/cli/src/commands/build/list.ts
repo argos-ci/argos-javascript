@@ -27,7 +27,7 @@ export function registerBuildList(build: Command) {
     .option("--branch <name>", "Only list the builds of this branch")
     .option(
       "--commit <sha>",
-      "Only list the builds of this commit, given as a full 40-character SHA. Use --search to match a prefix",
+      "Only list the builds of this commit, given as a full SHA. Use --search to match a prefix",
     )
     .option(
       "--search <query>",

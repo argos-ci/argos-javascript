@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
+
 import { readConfig, type Config } from "./config";
 
 describe("#readConfig", () => {
@@ -8,6 +9,13 @@ describe("#readConfig", () => {
       commit: "f16f980bd17cccfa93a1ae7766727e67950773d0",
     });
     expect(config.commit).toBe("f16f980bd17cccfa93a1ae7766727e67950773d0");
+  });
+
+  it("accepts the 64-character commit of a SHA-256 repository", async () => {
+    const commit =
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    const config = await readConfig({ branch: "main", commit });
+    expect(config.commit).toBe(commit);
   });
 
   it("throws with invalid commit", async () => {

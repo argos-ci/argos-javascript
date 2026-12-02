@@ -2,6 +2,7 @@ import type { Context, Service } from "../types";
 import {
   head,
   branch,
+  isCommitSha,
   getMergeBaseCommitSha,
   listAncestorCommits,
 } from "../git";
@@ -22,7 +23,7 @@ function getRepository(context: Context): string | null {
  */
 function getCommit(env: Context["env"]): string | null {
   const commit = env.BUILDKITE_COMMIT;
-  if (commit && /^[0-9a-f]{40}$/.test(commit)) {
+  if (commit && isCommitSha(commit)) {
     return commit;
   }
   return head() || null;
