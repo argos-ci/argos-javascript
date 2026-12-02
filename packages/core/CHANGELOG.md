@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.0.1...%40argos-ci%2Fcore%407.1.0) (2026-12-02)
+
+### Features
+
+* **core:** accept the commits of SHA-256 repositories ([cc3f0ae](https://github.com/argos-ci/argos-javascript/commit/cc3f0ae777439d526cb58469eaec5e85f43ef049))
+
+
 ## [7.0.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.0.0...%40argos-ci%2Fcore%407.0.1) (2026-12-02)
 
 ### Bug Fixes
