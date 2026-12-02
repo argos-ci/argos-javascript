@@ -31,9 +31,9 @@ export function markArgosCapture(name: string) {
  *
  * const preview: Preview = {
  *   decorators: [
- *     // Skip Framer Motion animations in Argos screenshots.
+ *     // Skip Motion animations in Argos screenshots.
  *     (Story) => (
- *       <MotionConfig reducedMotion={isArgos() ? "always" : "user"}>
+ *       <MotionConfig skipAnimations={isArgos()}>
  *         <Story />
  *       </MotionConfig>
  *     ),
