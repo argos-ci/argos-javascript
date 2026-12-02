@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Service, Context } from "../types";
 import {
-  getCommitParents,
   getMergeBaseCommitSha as getGitMergeBaseCommitSha,
-  head as getHeadSha,
+  getMergeCommitBaseSha,
   listAncestorCommits,
 } from "../git";
 import type * as webhooks from "@octokit/webhooks";
@@ -303,11 +302,8 @@ async function getPullRequest(args: {
  *
  * On a `pull_request` event, GitHub checks out a "test-merge" commit
  * (`refs/pull/<n>/merge`): the pull request head merged into the tip of the base
- * branch. The screenshots of such a build then contain the base branch changes
- * up to that tip, so that tip — the first parent of the test-merge commit — is
- * the commit to compare the build against. Comparing against the merge base
- * instead reports every visual change merged into the base branch since the pull
- * request branch was created as a change of the pull request.
+ * branch, whose first parent is the commit to compare the build against (see
+ * `getMergeCommitBaseSha`).
  *
  * Returns `null` when the build does not run on a test-merge commit, in which
  * case the merge base is used: another event, a workflow that checked out
@@ -337,29 +333,15 @@ async function getTestMergeBaseCommitSha(
     return null;
   }
 
-  // The screenshots are produced from the commit checked out, so the build must
-  // run on it for its parents to tell what the screenshots contain.
   const sha = ctx.env.GITHUB_SHA;
-  if (!sha || getHeadSha() !== sha) {
-    debug(
-      "Not running on the checked out commit, ignoring the test-merge commit",
-    );
-    return null;
-  }
-
-  const parents = await getCommitParents(sha);
-
-  // A test-merge commit merges the pull request head (second parent) into the
-  // tip of the base branch (first parent).
-  if (parents?.length !== 2) {
-    debug(`${sha} is not a merge commit, ignoring the test-merge commit`);
+  if (!sha) {
     return null;
   }
 
   // `GITHUB_REF` is set by the runner from the ref the run was triggered on, so
   // on a `pull_request` event it names the merge ref itself. Together with the
-  // check above that the build runs on `GITHUB_SHA`, it identifies the test
-  // merge without reading the payload.
+  // check that the build runs on `GITHUB_SHA`, it identifies the test merge
+  // without reading the payload.
   //
   // The payload can lag behind the merge ref: when a push lands between the
   // event and the merge ref being recomputed, `pull_request.head.sha` still
@@ -368,18 +350,15 @@ async function getTestMergeBaseCommitSha(
   // genuine test-merge build, and the fallback baselines it against the fork
   // point — reporting every change merged into the base branch since as a
   // change of the pull request.
-  if (ctx.env.GITHUB_REF === `refs/pull/${pullRequest.number}/merge`) {
-    return parents[0] ?? null;
-  }
-
+  //
   // Without the merge ref, the payload is the only way to tell GitHub's test
   // merge apart from a merge the author made.
-  if (parents[1] !== pullRequest.head.sha) {
-    debug(`${sha} is not a test-merge commit of #${pullRequest.number}`);
-    return null;
-  }
-
-  return parents[0] ?? null;
+  const isMergeRef =
+    ctx.env.GITHUB_REF === `refs/pull/${pullRequest.number}/merge`;
+  return getMergeCommitBaseSha({
+    sha,
+    pullRequestHead: isMergeRef ? null : pullRequest.head.sha,
+  });
 }
 
 /**
