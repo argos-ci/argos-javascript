@@ -31,7 +31,14 @@ overrides:
   'minimatch@>=7.0.0 <11.0.1': ^11.0.9
   serialize-javascript: ^7.0.3
   source-map-js: ^1.2.2
-  tar: ^7.5.16
+  # tar fixed its advisories only in 8.0, which replaced the API. lerna pins
+  # tar 7, and pacote and node-gyp ask for ^7. lerna packs with `tar.create`
+  # and `tar.list`, which give byte-identical tarballs on 8. pacote and
+  # node-gyp extract with the stream API that 8 removed, but `lerna publish`
+  # reaches neither: it reads manifests from the registry and builds no native
+  # addon. Check `lerna publish` still packs before raising lerna, until it
+  # ships tar 8 (https://github.com/lerna/lerna/pull/4665).
+  tar: ^8.0.4
   tmp: ^0.2.7
   # TypeScript 7 has no JS API yet, so every `typescript` import gets the 6.0
   # wrapper, like the root's own dependency. Without this, optional peers in
