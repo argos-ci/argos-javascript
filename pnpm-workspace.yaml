@@ -21,7 +21,7 @@ allowBuilds:
 
 overrides:
   axios: ^1.16.0
-  esbuild: ^0.25.10
+  esbuild: ^0.28.2
   form-data: ^4.0.6
   follow-redirects: ^1.16.1
   # glob and minimatch only fixed their advisories in new majors (glob 14.0.6,
@@ -39,11 +39,14 @@ overrides:
   # package and shadow the root's TypeScript 7 one.
   typescript: npm:@typescript/typescript6@^6.0.2
   undici: ^8.12.2
+  # Also holds vite on 7: Vitest 4.0.0, which the compat jobs in CI install,
+  # requires vite 6 or 7.
   vite: ^7.3.7
-  # Jest 30.5 throws on `module.register()`, which Storybook calls to load
-  # `.storybook/test-runner.ts`, so every test-runner suite fails at setup.
-  # Jest 30.4 packages pin each other exactly, so this holds the whole tree.
-  # Drop once https://github.com/storybookjs/storybook/issues/36116 is fixed.
+  # Jest 30.5 resolves through symlinks, as Node does. `argosScreenshot` then
+  # looks for `@storybook/test-runner` from packages/playwright, the target of
+  # the workspace link, which cannot reach it, so every test-runner story
+  # fails. Jest 30.4 packages pin each other exactly, so this holds the whole
+  # tree.
   '@storybook/test-runner>jest': 30.4.2
   '@storybook/test-runner>jest-circus': 30.4.2
   '@storybook/test-runner>jest-runner': 30.4.2

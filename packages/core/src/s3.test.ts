@@ -124,7 +124,7 @@ describe("#uploadFileWithPresignedPost", () => {
     );
     await expect(
       uploadFileWithPresignedPost(createInput("a"), { minTimeout: 0 }),
-    ).rejects.toThrow("Failed to fetch");
+    ).rejects.toThrow("fetch failed");
     expect(attempts.count).toBe(4);
   });
 });
