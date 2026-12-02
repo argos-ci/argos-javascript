@@ -24,12 +24,13 @@ function configure(
 }
 
 describe("argosVitestPlugin", () => {
-  it("registers the channel setup ahead of the user's setup files", () => {
+  it("registers the preview setup ahead of the user's setup files", () => {
     const { setupFiles } = configure();
 
-    // Addon preview modules capture a channel when the user's setup file
-    // imports them, so ours has to install one first.
-    expect(setupFiles[0]).toMatch(/vitest-setup-channel-file\.mjs$/);
+    // The user's setup file loads the preview: `isArgos()` must already be
+    // true, and addon preview modules capture a channel when imported, so ours
+    // has to install one first.
+    expect(setupFiles[0]).toMatch(/vitest-setup-preview-file\.mjs$/);
     expect(setupFiles).toContain(USER_SETUP_FILE);
   });
 

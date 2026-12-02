@@ -18,8 +18,8 @@ import { Channel } from "storybook/internal/channels";
  * event goes nowhere. Installing a real channel restores a single instance on
  * both versions.
  *
- * This has to run before any addon captures its channel, hence its own setup
- * file, registered ahead of the user's.
+ * This has to run before any addon captures its channel, hence the preview
+ * setup file, registered ahead of the user's.
  */
 export function setupArgosChannel() {
   if (addons.hasChannel()) {

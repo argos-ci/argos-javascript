@@ -136,16 +136,16 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
   const root = resolve(cwd, unresolvedRoot);
   const distDir = dirname(fileURLToPath(import.meta.url));
   const setupFile = resolve(distDir, "./vitest-setup-file.mjs");
-  const channelSetupFile = resolve(distDir, "./vitest-setup-channel-file.mjs");
+  const previewSetupFile = resolve(distDir, "./vitest-setup-preview-file.mjs");
   const reporter = uploadToArgos
     ? new ArgosReporter({ ...otherOptions, root })
     : null;
   return {
     name: "@argos-ci/storybook/vitest-plugin",
     configureVitest({ vitest, project }) {
-      // Ahead of the user's setup files: it installs the Storybook channel that
-      // addon preview modules capture when they are imported.
-      project.config.setupFiles.unshift(channelSetupFile);
+      // Ahead of the setup files that load the preview. See
+      // `vitest-setup-preview-file.ts`.
+      project.config.setupFiles.unshift(previewSetupFile);
       // After them: `afterEach` hooks run in reverse registration order, so
       // registering last is what makes the screenshot happen before Storybook
       // unmounts the story.
@@ -163,7 +163,7 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
         optimizeDeps: {
           include: [
             "@argos-ci/storybook/internal/vitest-setup-file",
-            "@argos-ci/storybook/internal/vitest-setup-channel-file",
+            "@argos-ci/storybook/internal/vitest-setup-preview-file",
           ],
         },
         test: {
