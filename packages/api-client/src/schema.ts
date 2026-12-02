@@ -343,7 +343,7 @@ export interface paths {
         put?: never;
         /**
          * Resend a webhook delivery
-         * @description Send a delivery's event to its webhook again, as a new delivery. It keeps the event's `webhook-id`, so an endpoint that already processed the event can skip it. Requires administrator access to the account.
+         * @description Send a delivery's event to its webhook again, as a new delivery. It keeps the event's `webhook-id`, so an endpoint that already processed the event can skip it. While the event is still being sent to the webhook, returns that delivery instead of sending it twice. Requires administrator access to the account.
          */
         post: operations["resendWebhookDelivery"];
         delete?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
         put?: never;
         /**
          * Transfer a project
-         * @description Move a project to another account, optionally renaming it. The token must be scoped to both accounts, and the acting user must administer the project as well as the account receiving it.
+         * @description Move a project to another account, optionally renaming it. The token must be scoped to both accounts, and you must be an owner of both.
          */
         post: operations["transferProject"];
         delete?: never;
@@ -1140,6 +1140,8 @@ export interface paths {
          * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready. Each event has the same shape as the body of a webhook request.
          *
          *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some were deleted before you read them.
+         *
+         *     With a project token, the `user` and `dismissedBy` of a `build.reviewed` event are null.
          */
         get: operations["listProjectEvents"];
         put?: never;
@@ -1980,8 +1982,8 @@ export interface components {
         CommentId: string;
         /** @description Public ID of any comment in the thread (e.g. `comment-xf23d`) */
         ThreadCommentId: string;
-        /** @description SHA1 hash */
-        Sha1Hash: string;
+        /** @description Full Git commit SHA: 40 hexadecimal characters (SHA-1) or 64 (SHA-256) */
+        GitCommitSha: string;
         GitBranch: string;
         /** @description SHA256 hash */
         Sha256Hash: string;
@@ -2415,7 +2417,7 @@ export interface components {
             githubActionsOidcEnabled: boolean;
             /** @description Whether builds from forked pull requests can be uploaded without a token. */
             tokenlessAuthEnabled: boolean;
-            /** @description Whether deployments are served for this project. */
+            /** @description Whether Argos serves the deployments it hosts for this project. Deployments hosted elsewhere are not affected. */
             deploymentEnabled: boolean;
             /** @description Whether Argos reports deployments to the linked GitHub repository as GitHub deployments. */
             githubDeploymentEnabled: boolean;
@@ -2673,7 +2675,7 @@ export interface components {
         /** @description Git reference */
         BuildGitReference: {
             /** @description The commit SHA */
-            sha: components["schemas"]["Sha1Hash"];
+            sha: components["schemas"]["GitCommitSha"];
             /** @description The branch name */
             branch: string;
         };
@@ -2747,7 +2749,7 @@ export interface components {
                     /** @enum {string} */
                     environment: "preview" | "production";
                     branch: components["schemas"]["GitBranch"];
-                    commitSha: components["schemas"]["Sha256Hash"];
+                    commitSha: components["schemas"]["GitCommitSha"];
                     /** Format: uri */
                     url: string;
                     createdAt: string;
@@ -2777,7 +2779,7 @@ export interface components {
                     /** @enum {string} */
                     environment: "preview" | "production";
                     branch: components["schemas"]["GitBranch"];
-                    commitSha: components["schemas"]["Sha256Hash"];
+                    commitSha: components["schemas"]["GitCommitSha"];
                     /** Format: uri */
                     url: string;
                     createdAt: string;
@@ -5083,6 +5085,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The delivery still sending the event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
             /** @description The new delivery */
             201: {
                 headers: {
@@ -6490,7 +6501,7 @@ export interface operations {
                     /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit the build is running on */
-                    commit: components["schemas"]["Sha1Hash"];
+                    commit: components["schemas"]["GitCommitSha"];
                     /** @description The branch the build is running on */
                     branch: components["schemas"]["GitBranch"];
                     /** @description Keys of Playwright trace files */
@@ -6504,11 +6515,11 @@ export interface operations {
                     /** @description The pull request number */
                     prNumber?: number | null;
                     /** @description The head commit of the pull request */
-                    prHeadCommit?: components["schemas"]["Sha1Hash"] | null;
+                    prHeadCommit?: components["schemas"]["GitCommitSha"] | null;
                     /** @description The title and author of the commit, shown in build notifications */
                     commitDetails?: {
                         /** @description The commit described: `prHeadCommit` when it is set, `commit` otherwise */
-                        sha: components["schemas"]["Sha1Hash"];
+                        sha: components["schemas"]["GitCommitSha"];
                         /** @description The first line of the commit message */
                         title: string;
                         /** @description The name of the commit author */
@@ -6517,11 +6528,11 @@ export interface operations {
                         authorEmail?: string | null;
                     } | null;
                     /** @description The commit to use as a reference for the build */
-                    referenceCommit?: components["schemas"]["Sha1Hash"] | null;
+                    referenceCommit?: components["schemas"]["GitCommitSha"] | null;
                     /** @description The branch to use as a reference for the build */
                     referenceBranch?: string | null;
                     /** @description The parent commits of the build */
-                    parentCommits?: components["schemas"]["Sha1Hash"][] | null;
+                    parentCommits?: components["schemas"]["GitCommitSha"][] | null;
                     /** @description The mode in which the build is running */
                     mode?: ("ci" | "monitoring") | null;
                     /** @description The CI provider being used */
@@ -6545,7 +6556,7 @@ export interface operations {
                     subset?: boolean | null;
                     /**
                      * @deprecated
-                     * @description Keys of screenshot files
+                     * @description Deprecated. Use `screenshots` instead. Keys of screenshot files, each answered with a `putUrl`.
                      */
                     screenshotKeys: components["schemas"]["Sha256Hash"][];
                     screenshots?: unknown;
@@ -6553,7 +6564,7 @@ export interface operations {
                     /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit the build is running on */
-                    commit: components["schemas"]["Sha1Hash"];
+                    commit: components["schemas"]["GitCommitSha"];
                     /** @description The branch the build is running on */
                     branch: components["schemas"]["GitBranch"];
                     /** @description Keys of Playwright trace files */
@@ -6567,11 +6578,11 @@ export interface operations {
                     /** @description The pull request number */
                     prNumber?: number | null;
                     /** @description The head commit of the pull request */
-                    prHeadCommit?: components["schemas"]["Sha1Hash"] | null;
+                    prHeadCommit?: components["schemas"]["GitCommitSha"] | null;
                     /** @description The title and author of the commit, shown in build notifications */
                     commitDetails?: {
                         /** @description The commit described: `prHeadCommit` when it is set, `commit` otherwise */
-                        sha: components["schemas"]["Sha1Hash"];
+                        sha: components["schemas"]["GitCommitSha"];
                         /** @description The first line of the commit message */
                         title: string;
                         /** @description The name of the commit author */
@@ -6580,11 +6591,11 @@ export interface operations {
                         authorEmail?: string | null;
                     } | null;
                     /** @description The commit to use as a reference for the build */
-                    referenceCommit?: components["schemas"]["Sha1Hash"] | null;
+                    referenceCommit?: components["schemas"]["GitCommitSha"] | null;
                     /** @description The branch to use as a reference for the build */
                     referenceBranch?: string | null;
                     /** @description The parent commits of the build */
-                    parentCommits?: components["schemas"]["Sha1Hash"][] | null;
+                    parentCommits?: components["schemas"]["GitCommitSha"][] | null;
                     /** @description The mode in which the build is running */
                     mode?: ("ci" | "monitoring") | null;
                     /** @description The CI provider being used */
@@ -6716,13 +6727,13 @@ export interface operations {
                     /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit SHA */
-                    commit: components["schemas"]["Sha1Hash"];
+                    commit: components["schemas"]["GitCommitSha"];
                     /** @description The branch name */
                     branch: components["schemas"]["GitBranch"];
                     /** @description The pull request number */
                     prNumber?: number | null;
                     /** @description The head commit of the pull request. When `commit` is a merge commit built for the pull request, such as the test-merge commit GitHub Actions checks out, the deployment status is reported on this commit, where the pull request shows it. */
-                    prHeadCommit?: components["schemas"]["Sha1Hash"] | null;
+                    prHeadCommit?: components["schemas"]["GitCommitSha"] | null;
                     /**
                      * @description The deployment environment. When omitted, it is inferred from `branch`: branches matching the configured production-branch glob are treated as `production`; all others default to `preview`.
                      * @enum {string}
@@ -6732,6 +6743,7 @@ export interface operations {
                     files?: {
                         path: string;
                         hash: components["schemas"]["Sha256Hash"];
+                        /** @description The size of the file in bytes, at most 100 MB. Argos accepts an upload of exactly this size. */
                         size: number;
                         contentType: string;
                     }[];
@@ -6836,7 +6848,7 @@ export interface operations {
                         /** @enum {string} */
                         environment: "preview" | "production";
                         branch: components["schemas"]["GitBranch"];
-                        commitSha: components["schemas"]["Sha256Hash"];
+                        commitSha: components["schemas"]["GitCommitSha"];
                         /** Format: uri */
                         url: string;
                         createdAt: string;
@@ -6915,7 +6927,7 @@ export interface operations {
                         /** @enum {string} */
                         environment: "preview" | "production";
                         branch: components["schemas"]["GitBranch"];
-                        commitSha: components["schemas"]["Sha256Hash"];
+                        commitSha: components["schemas"]["GitCommitSha"];
                         /** Format: uri */
                         url: string;
                         createdAt: string;
@@ -7123,7 +7135,7 @@ export interface operations {
                     /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commits to look for an eligible baseline, ordered from the closest to the furthest ancestor. The first commit with an eligible baseline wins. */
-                    commits: components["schemas"]["Sha1Hash"][];
+                    commits: components["schemas"]["GitCommitSha"][];
                     /**
                      * @description The name of the build to find a baseline for.
                      * @default default
@@ -7204,7 +7216,7 @@ export interface operations {
                     /** @description GitHub repository in owner/name format */
                     repository?: string;
                     /** @description Expected commit SHA */
-                    commit?: components["schemas"]["Sha1Hash"];
+                    commit?: components["schemas"]["GitCommitSha"];
                 };
             };
         };
@@ -7274,7 +7286,7 @@ export interface operations {
                     /** @description Argos tokenless GitHub Actions bearer token */
                     tokenlessToken: string;
                     /** @description Expected commit SHA */
-                    commit: components["schemas"]["Sha1Hash"];
+                    commit: components["schemas"]["GitCommitSha"];
                     /** @description Expected branch name */
                     branch: string;
                 };
@@ -7686,6 +7698,7 @@ export interface operations {
                     ignoreConfig?: components["schemas"]["IgnoreConfig"];
                     /** @description How the project's screenshots are compared: a preset name or custom detectors. The SDK can still set it for a screenshot. `null` restores the default (`standard`). Changing it changes the masks of new diffs, so ignored changes stop matching until they are ignored again. */
                     diffConfig?: components["schemas"]["DiffConfig"] | null;
+                    /** @description Turn Argos hosting on or off. When `false`, Argos stops serving the deployments it hosts. Deployments hosted elsewhere are not affected. */
                     deploymentEnabled?: boolean;
                     deploymentAuth?: components["schemas"]["DeploymentAuth"];
                     /** @description Turn GitHub deployments on or off. When `true`, Argos reports each deployment to the linked GitHub repository as a GitHub deployment. */
@@ -8743,7 +8756,7 @@ export interface operations {
                 /** @description Page number */
                 page?: string;
                 head?: string;
-                headSha?: components["schemas"]["Sha1Hash"];
+                headSha?: components["schemas"]["GitCommitSha"];
                 /** @description Search builds by name, branch (substring) or commit (prefix). */
                 search?: string;
                 /** @description Only return the latest builds created, unique by name and commit. */
@@ -9297,7 +9310,9 @@ export interface operations {
                      */
                     conclusion?: "APPROVE" | "REQUEST_CHANGES";
                     /** @description Optional comment to attach to the review. Either Markdown text or the JSON representation of a rich-text document. */
-                    body?: unknown;
+                    body?: string | {
+                        [key: string]: unknown;
+                    };
                     /**
                      * @description Optional per-snapshot review decisions. When omitted, only the build-level review is recorded.
                      * @default []
@@ -10908,7 +10923,7 @@ export interface operations {
                             /** @enum {string} */
                             environment: "preview" | "production";
                             branch: components["schemas"]["GitBranch"];
-                            commitSha: components["schemas"]["Sha256Hash"];
+                            commitSha: components["schemas"]["GitCommitSha"];
                             /** Format: uri */
                             url: string;
                             createdAt: string;
