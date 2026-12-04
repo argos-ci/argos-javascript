@@ -251,6 +251,9 @@ broken image.
   else is refused before the upload starts.
 - **Size** — 50 MB on the free plan, 500 MB on Pro. A long screen recording is
   the usual thing that trips this; trim it before uploading.
+- **Image dimensions** — up to 100 million pixels, about 1440 by 69000. A full
+  page capture of a very long page trips this: capture the part that matters, or
+  resize it.
 - **Video codecs** — Argos does not transcode. Most MP4/WebM plays fine, as does
   the H.264 that screen recorders produce; ProRes and some HEVC exports won't play
   inline and the viewer gets a download. Export to H.264 if you need playback.

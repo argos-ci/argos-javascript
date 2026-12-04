@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 import mime from "mime-types";
+import sharp from "sharp";
 import { createClient, throwAPIError } from "@argos-ci/api-client";
 import type { ArgosAPISchema } from "@argos-ci/api-client";
 import { resolveArgosToken } from "./auth";
@@ -32,6 +33,13 @@ const SUPPORTED_CONTENT_TYPES = new Set([
   "video/webm",
   "video/quicktime",
 ]);
+
+/**
+ * Most pixels in an image Argos accepts: the backend's `CDN_PIXELS_LIMIT`. Its
+ * image CDN cannot serve a larger one, so the server rejects it, but only once
+ * the bytes are uploaded.
+ */
+const MAX_IMAGE_PIXELS = 100_000_000;
 
 /**
  * Extensions `mime-types` gets wrong or does not know for the formats we accept.
@@ -154,6 +162,7 @@ export async function uploadMedia(
   );
   assertDistinctIdentities(params.files, identities);
   await assertFilesAreReadable(params.files);
+  await assertImagesWithinPixelLimit(params.files, contentTypes);
 
   const { authToken, apiBaseUrl, project } = await resolveAuth(params);
 
@@ -393,6 +402,37 @@ async function assertFilesAreReadable(files: string[]): Promise<void> {
         await stat(filepath);
       } catch {
         throw new Error(`Cannot read file: ${filepath}`);
+      }
+    }),
+  );
+}
+
+/**
+ * Refuse a batch containing an image too large for Argos to serve.
+ *
+ * Reads each header only, without sharp's own pixel limit: past it, sharp
+ * would refuse to report the size this checks. An image whose header cannot
+ * be read is left to the server.
+ */
+async function assertImagesWithinPixelLimit(
+  files: string[],
+  contentTypes: string[],
+): Promise<void> {
+  await Promise.all(
+    files.map(async (filepath, index) => {
+      if (!contentTypes[index]!.startsWith("image/")) {
+        return;
+      }
+      const { width, height } = await sharp(filepath, {
+        limitInputPixels: false,
+      })
+        .metadata()
+        .catch(() => ({ width: undefined, height: undefined }));
+      if (width && height && width * height > MAX_IMAGE_PIXELS) {
+        throw new Error(
+          `${filepath} is ${width}x${height}, over the ${MAX_IMAGE_PIXELS / 1_000_000} million pixel limit. ` +
+            `Resize it and upload it again.`,
+        );
       }
     }),
   );
