@@ -2,6 +2,7 @@ import fs, { existsSync } from "node:fs";
 import { copyFile, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { crc32 } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMediaRequests } from "../mocks/handlers/createMedia";
 import { setupMockServer } from "../mocks/server";
@@ -28,6 +29,35 @@ async function stageFiles(names: string[]): Promise<string[]> {
   const paths = names.map((name) => join(dir, name));
   await Promise.all(paths.map((path) => copyFile(PNG, path)));
   return paths;
+}
+
+/**
+ * A PNG that claims to be `width` x `height` with no pixels behind it: what an
+ * absurdly long full page capture looks like from its header.
+ */
+function pngClaiming(width: number, height: number): Buffer {
+  const chunk = (kind: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(kind, "ascii"), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, checksum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  // 8-bit RGBA, deflate, adaptive filtering, not interlaced.
+  header.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk(
+      "IDAT",
+      Buffer.from([0x78, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]),
+    ),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 describe("#uploadMedia", () => {
@@ -139,6 +169,21 @@ describe("#uploadMedia", () => {
 
     // The whole point: the readable file before it must not already be created,
     // billed and finalized when the batch dies.
+    expect(createMediaRequests).toHaveLength(0);
+  });
+
+  it("refuses a batch with an image Argos cannot serve before uploading any of it", async () => {
+    // Past sharp's own 268 MP limit too, which must not hide the size.
+    const dir = await mkdtemp(join(tmpdir(), "argos-media-"));
+    const huge = join(dir, "full-page.png");
+    await writeFile(huge, pngClaiming(1_440, 200_000));
+
+    await expect(
+      uploadMedia({ ...baseParams, files: [PNG, huge], compress: false }),
+    ).rejects.toThrow(
+      /full-page\.png is 1440x200000, over the 100 million pixel limit/,
+    );
+
     expect(createMediaRequests).toHaveLength(0);
   });
 
