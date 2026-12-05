@@ -1,4 +1,4 @@
-import type { Command } from "commander";
+import { Option, type Command } from "commander";
 import { unwrap } from "../../lib/api";
 import { formatTests } from "../../lib/format";
 import { fetchPages } from "../../lib/pagination";
@@ -22,6 +22,7 @@ type ListOptions = BaseCommandOptions &
   LimitOption & {
     buildName?: string | undefined;
     search?: string | undefined;
+    resolution?: "unresolved" | "resolved" | "regressed" | undefined;
   };
 
 export function registerTestList(test: Command) {
@@ -35,6 +36,12 @@ export function registerTestList(test: Command) {
       "Restrict to the tests of a single build name",
     )
     .option("--search <query>", "Match tests on their name")
+    .addOption(
+      new Option(
+        "--resolution <status>",
+        "Restrict to the tests with this resolution status, `regressed` to find the fixes that did not hold",
+      ).choices(["unresolved", "resolved", "regressed"]),
+    )
     .addOption(limitOption)
     .addOption(tokenOption)
     .addOption(testProjectPathOption)
@@ -59,6 +66,9 @@ export function registerTestList(test: Command) {
                       ? { buildName: options.buildName }
                       : {}),
                     ...(options.search ? { search: options.search } : {}),
+                    ...(options.resolution
+                      ? { resolution: options.resolution }
+                      : {}),
                   },
                 },
               }),

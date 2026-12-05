@@ -5,7 +5,7 @@ description: >
   and inspect builds and snapshot diffs, download a build's screenshots or a
   project's latest baseline, submit reviews, request reviewers, post comments,
   inspect a test's flakiness and its recurring changes, ignore flaky test
-  changes, configure a project and its contributors, create, rotate and revoke
+  changes, resolve a fixed flaky test and track its regressions, configure a project and its contributors, create, rotate and revoke
   the project tokens CI uses, manage a team's members,
   invites and email domains, manage automation rules and webhooks, debug and
   resend webhook deliveries, fetch analytics, upload screenshots, manage CI
@@ -62,11 +62,11 @@ the command needs, and only a new token with it fixes that.
 
 There are two token types. Pick one by command:
 
-| Commands                                                                                                                                                                                                                                                                                                                                         | Token                       | Resolution order                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------- |
-| `build list`, `build get`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`                                                             | Project token               | `--token` › `ARGOS_TOKEN`                   |
-| `review *`, `comment *`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
-| `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                           | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
+| Commands                                                                                                                                                                                                                                                                                                                                                                       | Token                       | Resolution order                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------- |
+| `build list`, `build get`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`                                                                                           | Project token               | `--token` › `ARGOS_TOKEN`                   |
+| `review *`, `comment *`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `test resolve` / `unresolve`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
+| `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                                                         | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
 
 `baseline download` takes only a project token: the baseline lookup it relies on
 rejects a PAT, including the one from `argos login`.
@@ -91,7 +91,7 @@ humans, not CI.
 - **Export**: `build download <ref> [-o <dir>]` · `baseline download [-o <dir>] [--branch <b>] [--build-name <name>] [--mode ci|monitoring]`
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
 - **Comment**: `comment list <ref>` · `comment create <ref> --body <md> [--reply-to <id>] [--diff <id> [<anchor>]] [--draft]` · `comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <ref> <id>` · `comment react|unreact <ref> <id> <emoji>`
-- **Flakiness**: `test list [--build-name <name>] [--search <q>]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
+- **Flakiness**: `test list [--build-name <name>] [--search <q>] [--resolution unresolved|resolved|regressed]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test resolve <testId> [--commit <sha>]` · `test unresolve <testId>` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
 - **Test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
 - **Project**: `project get` · `project update [--name …] [--summary-check …] [--default-user-level …] [--ignore-changes true|false] [--deployments true|false] …` · `project transfer --to <slug>` · `project contributor list|set|remove` · `project deployments [--environment preview|production]` · `project domain get|set <domain>`
 - **Project tokens**: `project token list` · `project token create --name <name> [--permissions <p…>] [--expire-at <iso> | --expires-in <days>]` · `project token revoke <tokenId>` · `account project-token list|revoke` · `account project-token create --projects <name…> --name <name> […]` (one token for several projects)
@@ -163,6 +163,19 @@ ARGOS_TOKEN=<project-token> argos test get <testId> --json          # flakiness,
 ARGOS_TOKEN=<project-token> argos test changes <testId> --json      # occurrences + diff/base/head URLs per change
 # a change with occurrences > 1 that nothing in the UI explains is flaky:
 argos change ignore <changeId> --token <pat> --project owner/project
+```
+
+Mark a flaky test as fixed once the fix lands. Pass the commit carrying the fix
+(usually the merge commit) so the builds still running without it can't regress
+the test. When a later reference build containing the fix captures one of its
+recurring changes again, Argos marks it as regressed and notifies the users
+following it. Writing `Fixes <testId>` in a pull request description resolves
+the test when the pull request is merged, without the CLI:
+
+```bash
+argos test resolve <testId> --commit <sha> --token <pat> --project owner/project
+ARGOS_TOKEN=<project-token> argos test list --resolution regressed --json   # fixes that did not hold
+# revert: argos test unresolve <testId> --token <pat> --project owner/project
 ```
 
 Export screenshots to a directory. Files are laid out by snapshot name

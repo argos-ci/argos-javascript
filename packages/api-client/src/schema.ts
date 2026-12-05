@@ -1319,7 +1319,7 @@ export interface paths {
         put?: never;
         /**
          * Subscribe to a test
-         * @description Start receiving notifications about a test: new comments and the changes it produces. Clears a previous explicit unsubscription.
+         * @description Start receiving notifications about a test: new comments, and a regression once it is resolved. Clears a previous explicit unsubscription.
          */
         post: operations["subscribeTest"];
         /**
@@ -1610,6 +1610,46 @@ export interface paths {
         get: operations["listTestChanges"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/tests/{testId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a test
+         * @description Mark a flaky test as fixed. When a later reference build containing the fix captures one of its recurring changes again, Argos marks the test as regressed and notifies the users following it. You start following it. Pass the commit carrying the fix so builds that don't contain it yet can't regress the test; without one, any reference build from now on can. Resolving again replaces the previous resolution. A merged pull request whose description says `Fixes <test id>` resolves the test in its merge commit.
+         */
+        post: operations["resolveTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/tests/{testId}/unresolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unresolve a test
+         * @description Mark a test as not fixed: Argos stops watching it for regressions. Does nothing when the test is not resolved.
+         */
+        post: operations["unresolveTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2293,6 +2333,11 @@ export interface components {
          * @example WEB-xf23d
          */
         TestId: string;
+        /**
+         * @description `unresolved` when nobody marked the test as fixed. `resolved` when someone did and no reference build containing the fix saw one of its recurring changes since. `regressed` when one did.
+         * @enum {string}
+         */
+        TestResolutionStatus: "unresolved" | "resolved" | "regressed";
         /** @description An account with its plan and current-period usage, to watch consumption against the plan. */
         AccountDetails: {
             id: string;
@@ -2603,6 +2648,13 @@ export interface components {
              * @example 42
              */
             number: number;
+            /**
+             * @description The build name, which tells apart several builds on one commit. "default" when the build was created without one.
+             * @example default
+             */
+            name: string;
+            /** @description How Argos compared the build: "check" against a baseline, "reference" auto-approved (built on an auto-approved branch), "orphan" with no baseline found, "skipped" with nothing compared and always green. Null until Argos compares the build. */
+            type: ("reference" | "check" | "orphan" | "skipped") | null;
             /** @description The head reference of the build */
             head: components["schemas"]["BuildGitReference"];
             /** @description The base reference of the build */
@@ -3296,7 +3348,16 @@ export interface components {
             subscribed: boolean;
         };
         /** @description A test with its flakiness metrics over the requested period. Fetch the test itself for its history and the changes behind the score. */
-        TestSummary: components["schemas"]["Test"];
+        TestSummary: {
+            /** @description Unique identifier of the test */
+            id: string;
+            /** @description Name of the test */
+            name: string;
+            /** @description Name of the build the test belongs to */
+            buildName: string;
+            metrics: components["schemas"]["TestMetrics"];
+            resolutionStatus: components["schemas"]["TestResolutionStatus"];
+        };
         /** @description A project's production deployment domain. */
         ProjectDomain: {
             /** @description The project's production deployment domain, `null` when deployments are disabled or no domain is set. */
@@ -3339,6 +3400,7 @@ export interface components {
             firstSeenChange: components["schemas"]["TestChangeOccurrence"] | null;
             /** @description The last time this test changed, whatever the period. Null when it never changed. */
             lastSeenChange: components["schemas"]["TestChangeOccurrence"] | null;
+            resolution: components["schemas"]["TestResolution"];
         };
         /**
          * @description `ongoing` when the test still runs: it showed up in the latest build of its build name. `removed` when it did not, so it was deleted, renamed or skipped.
@@ -3378,6 +3440,30 @@ export interface components {
              * @description URL of that build in Argos.
              */
             buildUrl: string;
+        };
+        /** @description Whether a test was marked as fixed, and whether it flaked again since. Argos tells the users following the test when it regresses. */
+        TestResolution: {
+            status: components["schemas"]["TestResolutionStatus"];
+            /** @description When the test was last resolved. */
+            resolvedAt: string | null;
+            /** @description Who resolved it. Null when unresolved, or when a pull request resolved it and its author has no Argos account. */
+            resolvedBy: components["schemas"]["User"] | null;
+            /** @description The commit carrying the fix: only reference builds containing it can regress the test. Null when it was resolved from `resolvedAt` on. */
+            commit: string | null;
+            /** @description The pull request whose description resolved the test, with a keyword such as `Fixes WEB-XF23D`. */
+            pullRequest: {
+                number: number;
+                /** Format: uri */
+                url: string;
+            } | null;
+            /** @description When a build saw one of its recurring changes again. */
+            regressedAt: string | null;
+            /** @description The build that saw the test flake again. */
+            regressedBuild: {
+                number: number;
+                /** Format: uri */
+                url: string;
+            } | null;
         };
         /** @description One distinct change of a test: an exact visual difference, with how often it came back over the period. A change that keeps reappearing while nothing in the UI changed is a flaky one. */
         TestChange: {
@@ -10820,6 +10906,8 @@ export interface operations {
                 buildName?: string;
                 /** @description Match tests on their name. */
                 search?: string;
+                /** @description Restrict to the tests with this resolution status, `regressed` to find the fixes that did not hold. */
+                resolution?: components["schemas"]["TestResolutionStatus"];
             };
             header?: never;
             path: {
@@ -11306,6 +11394,153 @@ export interface operations {
                         pageInfo: components["schemas"]["PageInfo"];
                         results: components["schemas"]["TestChange"][];
                     };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resolveTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The test identifier, as returned in a diff's `test.id` */
+                testId: components["schemas"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The commit carrying the fix, usually the merge commit of the pull request that fixed it. Omit it to resolve the test from now on. */
+                    commit?: components["schemas"]["GitCommitSha"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The test's resolution */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResolution"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unresolveTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The test identifier, as returned in a diff's `test.id` */
+                testId: components["schemas"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test's resolution, now unresolved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResolution"];
                 };
             };
             /** @description Invalid parameters */

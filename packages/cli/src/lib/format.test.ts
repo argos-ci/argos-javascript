@@ -22,6 +22,8 @@ import {
   formatSnapshotSummary,
   formatSnapshots,
   formatStats,
+  formatTestResolution,
+  formatTests,
   formatValue,
   formatWebhook,
   formatWebhookDeliveries,
@@ -877,6 +879,84 @@ describe("formatWebhookDeliveries / formatWebhookDelivery", () => {
         "Last attempt: none yet",
         "Created: 2026-11-20T10:00:00.000Z",
       ].join("\n"),
+    );
+  });
+});
+
+describe("formatTestResolution", () => {
+  const unresolved = {
+    status: "unresolved",
+    resolvedAt: null,
+    resolvedBy: null,
+    commit: null,
+    pullRequest: null,
+    regressedAt: null,
+    regressedBuild: null,
+  } satisfies ArgosAPISchema.components["schemas"]["TestResolution"];
+
+  it("reports an unresolved test", () => {
+    expect(formatTestResolution(unresolved)).toBe("Resolution: unresolved");
+  });
+
+  it("says what can regress a test resolved from now on", () => {
+    const output = formatTestResolution({
+      ...unresolved,
+      status: "resolved",
+      resolvedAt: "2026-12-01T09:00:00.000Z",
+      resolvedBy: { id: "u1", slug: "alice", name: "Alice" },
+    });
+    expect(output).toContain("Resolution: resolved");
+    expect(output).toContain(
+      "Resolved: 2026-12-01T09:00:00.000Z by Alice (@alice)",
+    );
+    expect(output).toContain("Commit: none");
+  });
+
+  it("names the commit, pull request and build of a regression", () => {
+    const output = formatTestResolution({
+      ...unresolved,
+      status: "regressed",
+      resolvedAt: "2026-12-01T09:00:00.000Z",
+      commit: "a".repeat(40),
+      pullRequest: { number: 12, url: "https://github.com/acme/web/pull/12" },
+      regressedAt: "2026-12-03T09:00:00.000Z",
+      regressedBuild: {
+        number: 42,
+        url: "https://app.argos-ci.com/acme/web/builds/42",
+      },
+    });
+    expect(output).toContain(`Commit: ${"a".repeat(40)}`);
+    expect(output).toContain(
+      "Pull request: #12 https://github.com/acme/web/pull/12",
+    );
+    expect(output).toContain(
+      "Regressed: 2026-12-03T09:00:00.000Z in build #42 https://app.argos-ci.com/acme/web/builds/42",
+    );
+    // A pull request without an Argos author resolves with nobody to credit.
+    expect(output).not.toContain(" by ");
+  });
+});
+
+describe("formatTests", () => {
+  const test = {
+    id: "WEB-XF23D",
+    name: "Header",
+    buildName: "default",
+    metrics: {
+      total: 10,
+      changes: 2,
+      uniqueChanges: 1,
+      stability: 0.8,
+      consistency: 0.5,
+      flakiness: 0.35,
+    },
+    resolutionStatus: "unresolved",
+  } satisfies ArgosAPISchema.components["schemas"]["TestSummary"];
+
+  it("flags a regressed test, not an unresolved one", () => {
+    expect(formatTests([test])).not.toContain("Resolution:");
+    expect(formatTests([{ ...test, resolutionStatus: "regressed" }])).toContain(
+      "Resolution: regressed",
     );
   });
 });

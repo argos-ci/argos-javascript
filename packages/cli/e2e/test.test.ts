@@ -232,3 +232,65 @@ describe("argos test comment", () => {
     run(withAuth(["test", "comment", "delete", testId, created.id]), baseEnv);
   });
 });
+
+describe("argos test resolve / unresolve", () => {
+  test("requires a project", () => {
+    const error = expectRunToFail([
+      "test",
+      "resolve",
+      "PROJECT-abc",
+      "--token",
+      userAccessToken,
+    ]);
+    expect(error.status).not.toBe(0);
+    expect(error.stderr).toContain("--project <owner/project> is required");
+  });
+
+  test("resolves a test in a commit, then unresolves it, in JSON mode", () => {
+    if (!testId) {
+      console.warn(
+        `Build #${buildNumber} has no diff carrying a test; skipping the round trip.`,
+      );
+      return;
+    }
+    const commit = "a".repeat(40);
+
+    const resolved = JSON.parse(
+      run(
+        [
+          "test",
+          "resolve",
+          testId,
+          "--commit",
+          commit,
+          "--token",
+          userAccessToken,
+          "--project",
+          projectPath,
+          "--json",
+        ],
+        baseEnv,
+      ).stdout,
+    );
+    expect(resolved.status).toBe("resolved");
+    expect(resolved.commit).toBe(commit);
+
+    // Leaves the shared project the way it found it.
+    const unresolved = JSON.parse(
+      run(
+        [
+          "test",
+          "unresolve",
+          testId,
+          "--token",
+          userAccessToken,
+          "--project",
+          projectPath,
+          "--json",
+        ],
+        baseEnv,
+      ).stdout,
+    );
+    expect(unresolved.status).toBe("unresolved");
+  });
+});
