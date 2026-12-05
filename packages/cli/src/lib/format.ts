@@ -35,6 +35,7 @@ type IgnoredChange = ArgosAPISchema.components["schemas"]["IgnoredChange"];
 type Media = ArgosAPISchema.components["schemas"]["Media"];
 type MediaVersion = ArgosAPISchema.components["schemas"]["MediaVersion"];
 type TestSummary = ArgosAPISchema.components["schemas"]["TestSummary"];
+type TestResolution = ArgosAPISchema.components["schemas"]["TestResolution"];
 type BuildReviewers = ArgosAPISchema.components["schemas"]["BuildReviewers"];
 type NotificationSubscription =
   ArgosAPISchema.components["schemas"]["NotificationSubscription"];
@@ -272,8 +273,38 @@ export function formatTest(test: TestDetails): string {
   if (test.lastSeenChange) {
     lines.push(`Last change: ${formatOccurrence(test.lastSeenChange)}`);
   }
+  lines.push(...getTestResolutionLines(test.resolution));
   lines.push(`URL: ${test.url}`);
   return lines.join("\n");
+}
+
+function getTestResolutionLines(resolution: TestResolution): string[] {
+  const lines = [`Resolution: ${resolution.status}`];
+  if (resolution.resolvedAt) {
+    lines.push(
+      `Resolved: ${resolution.resolvedAt}${resolution.resolvedBy ? ` by ${formatUser(resolution.resolvedBy)}` : ""}`,
+    );
+    lines.push(
+      resolution.commit
+        ? `Commit: ${resolution.commit} (only reference builds containing it can regress the test)`
+        : "Commit: none (any reference build since the resolution can regress the test)",
+    );
+  }
+  if (resolution.pullRequest) {
+    lines.push(
+      `Pull request: #${resolution.pullRequest.number} ${resolution.pullRequest.url}`,
+    );
+  }
+  if (resolution.regressedAt) {
+    lines.push(
+      `Regressed: ${resolution.regressedAt}${resolution.regressedBuild ? ` in build #${resolution.regressedBuild.number} ${resolution.regressedBuild.url}` : ""}`,
+    );
+  }
+  return lines;
+}
+
+export function formatTestResolution(resolution: TestResolution): string {
+  return getTestResolutionLines(resolution).join("\n");
 }
 
 export function formatTestChanges(changes: TestChange[]): string {
@@ -706,6 +737,9 @@ export function formatTests(tests: TestSummary[]): string {
       `  ID: ${test.id}`,
       `  Flakiness: ${formatFlakiness(test.metrics)}`,
       `  Changes: ${test.metrics.changes} over ${test.metrics.total} builds`,
+      ...(test.resolutionStatus !== "unresolved"
+        ? [`  Resolution: ${test.resolutionStatus}`]
+        : []),
       "",
     ]),
   ]
