@@ -20,7 +20,7 @@ export function registerTestResolve(test: Command) {
   test
     .command("resolve")
     .description(
-      "Mark a flaky test as fixed. Argos marks it as regressed, and notifies the users following it, when a later reference build containing the fix captures one of its recurring changes again",
+      "Mark a flaky test as fixed. Argos marks it as regressed, and notifies the users following it, when a later reference build containing the fix shows it flaking again",
     )
     .argument("<testId>", TEST_ID_DESCRIPTION)
     .option(

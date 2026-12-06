@@ -167,10 +167,10 @@ argos change ignore <changeId> --token <pat> --project owner/project
 
 Mark a flaky test as fixed once the fix lands. Pass the commit carrying the fix
 (usually the merge commit) so the builds still running without it can't regress
-the test. When a later reference build containing the fix captures one of its
-recurring changes again, Argos marks it as regressed and notifies the users
-following it. Writing `Fixes <testId>` in a pull request description resolves
-the test when the pull request is merged, without the CLI:
+the test. When a later reference build containing the fix shows the test
+flaking again, Argos marks it as regressed and notifies the users following it.
+Writing `Fixes <testId>` in a pull request description resolves the test when
+the pull request is merged, without the CLI:
 
 ```bash
 argos test resolve <testId> --commit <sha> --token <pat> --project owner/project
