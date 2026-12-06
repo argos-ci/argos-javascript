@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { registerAccountAuditLog } from "./audit-log";
 import { registerAccountDomain } from "./domain";
 import { registerAccountGet } from "./get";
 import { registerAccountInvite } from "./invite";
@@ -10,7 +11,7 @@ export function accountCommand(program: Command) {
   const account = program
     .command("account")
     .description(
-      "Inspect an account's plan and usage, manage its project tokens, and a team's members, invites, and email domains",
+      "Inspect an account's plan, usage and a team's audit log, and manage its project tokens and a team's members, invites, and email domains",
     );
   registerAccountGet(account);
   registerAccountUpdate(account);
@@ -18,4 +19,5 @@ export function accountCommand(program: Command) {
   registerAccountInvite(account);
   registerAccountDomain(account);
   registerAccountProjectToken(account);
+  registerAccountAuditLog(account);
 }

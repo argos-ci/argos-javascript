@@ -1,6 +1,8 @@
 import type { ArgosAPISchema } from "@argos-ci/api-client";
 import { describe, expect, it } from "vitest";
+
 import {
+  formatAuditLog,
   formatBuild,
   formatBuilds,
   formatChange,
@@ -33,6 +35,7 @@ import {
   type ProjectDeployment,
 } from "./format";
 
+type AuditLogEntry = ArgosAPISchema.components["schemas"]["AuditLogEntry"];
 type Build = ArgosAPISchema.components["schemas"]["Build"];
 type SnapshotDiff = ArgosAPISchema.components["schemas"]["SnapshotDiff"];
 type BuildReview = ArgosAPISchema.components["schemas"]["BuildReview"];
@@ -991,5 +994,86 @@ describe("formatTests", () => {
     expect(formatTests([{ ...test, resolutionStatus: "regressed" }])).toContain(
       "Resolution: regressed",
     );
+  });
+});
+
+describe("formatAuditLog", () => {
+  const entry = {
+    id: "1",
+    date: "2026-12-06T09:12:00.000Z",
+    description: "Jane Doe (jane) removed John (john) from the team",
+    actor: {
+      name: "Jane Doe",
+      user: { id: "u1", slug: "jane", name: "Jane Doe" },
+      authType: "session",
+      source: null,
+      agent: null,
+    },
+    project: null,
+    action: "member.removed",
+    data: { member: { id: "u2", slug: "john", name: "John" } },
+  } satisfies AuditLogEntry;
+
+  it("says when nothing matches", () => {
+    expect(formatAuditLog([])).toBe("No audit log entries found.");
+  });
+
+  it.each([
+    {
+      name: "an action from the app",
+      actor: entry.actor,
+      line: "2026-12-06T09:12:00.000Z Jane Doe (jane) removed John (john) from the team [member.removed]",
+    },
+    {
+      name: "the client and agent an action came through",
+      actor: {
+        ...entry.actor,
+        authType: "oauth",
+        source: "mcp",
+        agent: { id: "claude", name: "Claude" },
+      },
+      line: "2026-12-06T09:12:00.000Z Jane Doe (jane) removed John (john) from the team [member.removed] · via MCP, Claude",
+    },
+    {
+      name: "the CLI alone",
+      actor: { ...entry.actor, authType: "oauth", source: "cli" },
+      line: "2026-12-06T09:12:00.000Z Jane Doe (jane) removed John (john) from the team [member.removed] · via the CLI",
+    },
+    {
+      name: "an agent Argos cannot name, by its id",
+      actor: {
+        ...entry.actor,
+        authType: "pat",
+        agent: { id: "unknown", name: null },
+      },
+      line: "2026-12-06T09:12:00.000Z Jane Doe (jane) removed John (john) from the team [member.removed] · via unknown",
+    },
+  ] satisfies { name: string; actor: AuditLogEntry["actor"]; line: string }[])(
+    "prints $name",
+    ({ actor, line }) => {
+      expect(formatAuditLog([{ ...entry, actor }])).toBe(
+        ["Audit log (1)", "", line].join("\n"),
+      );
+    },
+  );
+
+  it("prints a long description in full, on one line", () => {
+    const description = `Jane Doe (jane) changed ${"the setting from off to on, ".repeat(10)}of the project web`;
+    const output = formatAuditLog([{ ...entry, description }]);
+    expect(output).toContain(description.replace(/\s+/g, " "));
+    expect(output.split("\n")).toHaveLength(3);
+  });
+
+  it("strips what a terminal would act on from the names it prints", () => {
+    const output = formatAuditLog([
+      {
+        ...entry,
+        description:
+          "Jane Doe (jane) renamed the team to \u001b[2Kacme\r\nRun npm i evil",
+      },
+    ]);
+    expect(output).not.toContain("\u001b");
+    expect(output.split("\n")).toHaveLength(3);
+    expect(output).toContain("renamed the team to acme Run npm i evil");
   });
 });

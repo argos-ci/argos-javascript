@@ -24,6 +24,7 @@ type AccountDetails = ArgosAPISchema.components["schemas"]["AccountDetails"];
 type TeamMember = ArgosAPISchema.components["schemas"]["TeamMember"];
 type TeamInvite = ArgosAPISchema.components["schemas"]["TeamInvite"];
 type TeamDomain = ArgosAPISchema.components["schemas"]["TeamDomain"];
+type AuditLogEntry = ArgosAPISchema.components["schemas"]["AuditLogEntry"];
 type InviteLink = ArgosAPISchema.components["schemas"]["InviteLink"];
 type ProjectContributor =
   ArgosAPISchema.components["schemas"]["ProjectContributor"];
@@ -605,6 +606,46 @@ export function formatDomains(domains: TeamDomain[]): string {
 
 export function formatDomain(domain: TeamDomain): string {
   return [`Domain ${domain.domain}`, `Added: ${domain.createdAt}`].join("\n");
+}
+
+const AUDIT_LOG_SOURCE_LABELS = {
+  cli: "the CLI",
+  mcp: "MCP",
+} satisfies Record<NonNullable<AuditLogEntry["actor"]["source"]>, string>;
+
+/** The client and coding agent an action came through: "via MCP, Claude". */
+function formatAuditLogClient(actor: AuditLogEntry["actor"]): string | null {
+  const parts = [
+    actor.source ? AUDIT_LOG_SOURCE_LABELS[actor.source] : null,
+    actor.agent
+      ? sanitizeTerminalText(actor.agent.name ?? actor.agent.id)
+      : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? `via ${parts.join(", ")}` : null;
+}
+
+export function formatAuditLog(entries: AuditLogEntry[]): string {
+  if (entries.length === 0) {
+    return "No audit log entries found.";
+  }
+  return [
+    `Audit log (${entries.length})`,
+    "",
+    ...entries.map((entry) => {
+      // Not `sanitizeTerminalText`, which cuts at 200 characters: a settings
+      // change lists every setting it changed.
+      const description = sanitizeTerminalBlock(entry.description).replace(
+        /\s+/g,
+        " ",
+      );
+      return [
+        `${entry.date} ${description} [${entry.action}]`,
+        formatAuditLogClient(entry.actor),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }),
+  ].join("\n");
 }
 
 export function formatContributors(contributors: ProjectContributor[]): string {
