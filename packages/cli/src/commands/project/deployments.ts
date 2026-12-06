@@ -13,7 +13,16 @@ import {
 import { runProjectAction, type ProjectCommandOptions } from "./_run";
 
 const ENVIRONMENTS = ["preview", "production"] as const;
-type Environment = (typeof ENVIRONMENTS)[number];
+const STATUSES = ["pending", "ready", "error"] as const;
+const EXTERNAL_CHOICES = ["true", "false"] as const;
+
+type DeploymentsOptions = {
+  environment?: (typeof ENVIRONMENTS)[number];
+  status?: (typeof STATUSES)[number];
+  external?: (typeof EXTERNAL_CHOICES)[number];
+  branch?: string;
+  commit?: string;
+};
 
 export function registerProjectDeployments(project: Command) {
   project
@@ -25,15 +34,27 @@ export function registerProjectDeployments(project: Command) {
         "Restrict to one environment. Use production to see what is live right now",
       ).choices(ENVIRONMENTS),
     )
+    .addOption(
+      new Option("--status <status>", "Restrict to one status").choices(
+        STATUSES,
+      ),
+    )
+    .addOption(
+      new Option(
+        "--external <value>",
+        "Restrict to the deployments hosted outside Argos, or to the ones Argos hosts",
+      ).choices(EXTERNAL_CHOICES),
+    )
+    .addOption(new Option("--branch <branch>", "Restrict to one branch"))
+    .addOption(
+      new Option("--commit <sha>", "Restrict to one commit, by its full SHA"),
+    )
     .addOption(limitOption)
     .addOption(managedProjectPathOption)
     .addOption(tokenOption)
     .addOption(jsonOption)
     .action(
-      (
-        options: ProjectCommandOptions &
-          LimitOption & { environment?: Environment },
-      ) =>
+      (options: ProjectCommandOptions & LimitOption & DeploymentsOptions) =>
         runProjectAction({
           options,
           auth: "project",
@@ -45,9 +66,11 @@ export function registerProjectDeployments(project: Command) {
                     path: { owner, project: name },
                     query: {
                       ...pagination,
-                      ...(options.environment
-                        ? { environment: options.environment }
-                        : {}),
+                      environment: options.environment,
+                      status: options.status,
+                      external: options.external,
+                      branch: options.branch,
+                      commitSha: options.commit,
                     },
                   },
                 }),

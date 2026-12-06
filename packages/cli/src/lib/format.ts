@@ -637,7 +637,7 @@ export function formatDeployments(deployments: ProjectDeployment[]): string {
     `Deployments (${deployments.length})`,
     "",
     ...deployments.flatMap((deployment) => [
-      `${deployment.id} [${deployment.status}, ${deployment.environment}]`,
+      `${deployment.id} [${deployment.status}, ${deployment.environment}${deployment.external ? ", external" : ""}]`,
       `  Branch: ${formatValue(deployment.branch)}`,
       `  Commit: ${formatValue(deployment.commitSha)}`,
       `  Date: ${deployment.createdAt}`,
