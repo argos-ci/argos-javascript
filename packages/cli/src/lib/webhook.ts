@@ -13,6 +13,7 @@ const WEBHOOK_EVENT_SET: Record<WebhookEvent, true> = {
   "build.reviewed": true,
   "deployment.created": true,
   "deployment.ready": true,
+  "test.regressed": true,
 };
 
 /** Every event a webhook can receive, in the order Argos lists them. */
