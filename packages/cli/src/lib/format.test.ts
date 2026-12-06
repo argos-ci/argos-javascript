@@ -9,6 +9,7 @@ import {
   formatCreatedProject,
   formatCreatedProjectToken,
   formatCreatedWebhook,
+  formatDeployments,
   formatDocsSearchResults,
   formatMedia,
   formatMediaList,
@@ -29,6 +30,7 @@ import {
   formatWebhookDeliveries,
   formatWebhookDelivery,
   formatWebhooks,
+  type ProjectDeployment,
 } from "./format";
 
 type Build = ArgosAPISchema.components["schemas"]["Build"];
@@ -148,6 +150,37 @@ describe("formatProject", () => {
     expect(output).toContain("Auto-approved branches: none");
     expect(output).toContain("Ignore changes: disabled");
     expect(output).toContain("Default user level: -");
+  });
+});
+
+describe("formatDeployments", () => {
+  const deployment = {
+    id: "1",
+    status: "ready",
+    environment: "preview",
+    branch: "feature",
+    commitSha: "a".repeat(40),
+    url: "https://acme-web-feature.argos-ci.live/",
+    external: false,
+    createdAt: "2026-12-01T10:00:00.000Z",
+  } satisfies ProjectDeployment;
+
+  it("reports an empty list", () => {
+    expect(formatDeployments([])).toBe("No deployments found.");
+  });
+
+  it("marks the deployments hosted outside Argos", () => {
+    const output = formatDeployments([
+      deployment,
+      {
+        ...deployment,
+        id: "2",
+        url: "https://web-git-feature.vercel.app/",
+        external: true,
+      },
+    ]);
+    expect(output).toContain("1 [ready, preview]\n");
+    expect(output).toContain("2 [ready, preview, external]\n");
   });
 });
 
