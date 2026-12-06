@@ -1990,6 +1990,54 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    "test.regressed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * test.regressed
+         * @description A resolved test flakes again in a reference build containing its fix. Argos sends it to the webhooks subscribed to `test.regressed`. The body is also an item of the events feed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's `id`, the same on every attempt. Use it to ignore an event you already processed. */
+                    "webhook-id": string;
+                    /** @description When the request was sent, in seconds since the Unix epoch. Refuse a request more than 5 minutes away from your clock. */
+                    "webhook-timestamp": string;
+                    /** @description `v1,` followed by the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of your webhook secret after `whsec_`. Any [Standard Webhooks](https://www.standardwebhooks.com) library verifies it. */
+                    "webhook-signature": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TestRegressedEvent"];
+                };
+            };
+            responses: {
+                /** @description Answer with any 2xx status within 10 seconds. Argos retries any other status or a timeout up to 3 more times over about 6 minutes. A redirect is not followed and not retried. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface components {
     schemas: {
@@ -2545,7 +2593,7 @@ export interface components {
              */
             url: string;
             /** @description The events the webhook receives. */
-            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready")[];
+            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
             /** @description Names of the projects the webhook receives the events of, or `null` for every project of the account, including the ones created later. */
             projects: string[] | null;
             /** Format: date-time */
@@ -2559,7 +2607,7 @@ export interface components {
              */
             url: string;
             /** @description The events the webhook receives. */
-            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready")[];
+            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
             /** @description Names of the projects the webhook receives the events of, or `null` for every project of the account, including the ones created later. */
             projects: string[] | null;
             /** Format: date-time */
@@ -2574,7 +2622,7 @@ export interface components {
             /** @description The `id` of the event delivered, its `webhook-id` header. */
             eventId: string;
             /** @enum {string} */
-            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready";
+            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
             attempts: number;
             /** @description When the latest attempt was made. */
             attemptedAt: string | null;
@@ -2593,7 +2641,7 @@ export interface components {
             /** @description The `id` of the event delivered, its `webhook-id` header. */
             eventId: string;
             /** @enum {string} */
-            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready";
+            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
             attempts: number;
             /** @description When the latest attempt was made. */
             attemptedAt: string | null;
@@ -2838,8 +2886,80 @@ export interface components {
                 };
             };
         };
+        /** @description A resolved test flakes again in a reference build containing its fix. */
+        TestRegressedEvent: {
+            /** @description Unique identifier of the event, the same on every delivery of it. Use it to ignore an event you already processed. */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "test.regressed";
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            timestamp: string;
+            data: {
+                project: components["schemas"]["EventProject"];
+                test: components["schemas"]["EventTest"];
+                resolution: components["schemas"]["TestResolution"];
+                build: components["schemas"]["Build"];
+                /** @description Set when the test kept changing as often as before its fix. Null when the build captured one of its recurring changes. */
+                changeRate: components["schemas"]["TestChangeRate"] | null;
+            };
+        };
+        /** @description The test the event is about. */
+        EventTest: {
+            /** @description The test identifier, as returned in a diff's `test.id`. */
+            id: string;
+            /** @description Name of the test. */
+            name: string;
+            /** @description Name of the build the test belongs to. */
+            buildName: string;
+            /**
+             * Format: uri
+             * @description The URL of the test page in Argos.
+             */
+            url: string;
+        };
+        /** @description Whether a test was marked as fixed, and whether it flaked again since. Argos tells the users following the test when it regresses. */
+        TestResolution: {
+            status: components["schemas"]["TestResolutionStatus"];
+            /** @description When the test was last resolved. */
+            resolvedAt: string | null;
+            /** @description Who resolved it. Null when unresolved, or when a pull request resolved it and its author has no Argos account. */
+            resolvedBy: components["schemas"]["User"] | null;
+            /** @description The commit carrying the fix: only reference builds containing it can regress the test. Null when it was resolved from `resolvedAt` on. */
+            commit: string | null;
+            /** @description The pull request whose description resolved the test, with a keyword such as `Fixes WEB-XF23D`. */
+            pullRequest: {
+                number: number;
+                /** Format: uri */
+                url: string;
+            } | null;
+            /** @description When a build saw the test flake again. */
+            regressedAt: string | null;
+            /** @description The build that saw the test flake again. */
+            regressedBuild: {
+                number: number;
+                /** Format: uri */
+                url: string;
+            } | null;
+        };
+        /** @description How often a test changed since its fix, and in the 30 days before it was resolved. */
+        TestChangeRate: {
+            /** @description Reference builds that captured a change on the test since its fix. */
+            changes: number;
+            /** @description Reference builds that captured the test since its fix. */
+            builds: number;
+            /** @description Reference builds that captured a change on the test in the 30 days before it was resolved. */
+            previousChanges: number;
+            /** @description Reference builds that captured the test in the 30 days before it was resolved. */
+            previousBuilds: number;
+        };
         /** @description Something that happened in a project. */
-        Event: components["schemas"]["BuildCompletedEvent"] | components["schemas"]["BuildReviewedEvent"] | components["schemas"]["DeploymentCreatedEvent"] | components["schemas"]["DeploymentReadyEvent"];
+        Event: components["schemas"]["BuildCompletedEvent"] | components["schemas"]["BuildReviewedEvent"] | components["schemas"]["DeploymentCreatedEvent"] | components["schemas"]["DeploymentReadyEvent"] | components["schemas"]["TestRegressedEvent"];
         InviteLink: {
             /**
              * Format: uri
@@ -3440,30 +3560,6 @@ export interface components {
              * @description URL of that build in Argos.
              */
             buildUrl: string;
-        };
-        /** @description Whether a test was marked as fixed, and whether it flaked again since. Argos tells the users following the test when it regresses. */
-        TestResolution: {
-            status: components["schemas"]["TestResolutionStatus"];
-            /** @description When the test was last resolved. */
-            resolvedAt: string | null;
-            /** @description Who resolved it. Null when unresolved, or when a pull request resolved it and its author has no Argos account. */
-            resolvedBy: components["schemas"]["User"] | null;
-            /** @description The commit carrying the fix: only reference builds containing it can regress the test. Null when it was resolved from `resolvedAt` on. */
-            commit: string | null;
-            /** @description The pull request whose description resolved the test, with a keyword such as `Fixes WEB-XF23D`. */
-            pullRequest: {
-                number: number;
-                /** Format: uri */
-                url: string;
-            } | null;
-            /** @description When a build saw the test flake again. */
-            regressedAt: string | null;
-            /** @description The build that saw the test flake again. */
-            regressedBuild: {
-                number: number;
-                /** Format: uri */
-                url: string;
-            } | null;
         };
         /** @description One distinct change of a test: an exact visual difference, with how often it came back over the period. A change that keeps reappearing while nothing in the UI changed is a flaky one. */
         TestChange: {
@@ -4797,7 +4893,7 @@ export interface operations {
                     /** @description The endpoint to post events to. It must use HTTPS. */
                     url: string;
                     /** @description The events to receive. */
-                    events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready")[];
+                    events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
                     /**
                      * @description Names of the projects to receive the events of. Defaults to `null`: every project of the account, including the ones created later.
                      * @default null
@@ -8920,7 +9016,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Only return the events of this type. */
-                name?: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready";
+                name?: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
                 /** @description The `cursor` of the previous response. Without it, the feed starts now: the response has no events, only the cursor to read the next ones with. */
                 cursor?: string;
                 /** @description Skip the events older than this many milliseconds. Without a cursor, the feed starts that long ago instead of now. */
