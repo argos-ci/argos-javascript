@@ -88,6 +88,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{accountSlug}/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a team's audit log
+         * @description List what was done in a team, most recent first, to find who did something: members joining, leaving or changing role, sign-in settings, tokens, webhooks and integrations, project settings, transfers and deletions, ignored changes. Each entry says who acted, how they signed in, and what changed. Requires administrator access to the team.
+         */
+        get: operations["listAccountAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountSlug}/members/{userId}": {
         parameters: {
             query?: never;
@@ -2490,6 +2510,162 @@ export interface components {
             slug: string;
             name: string | null;
         };
+        /** @description An action recorded in a team's audit log. */
+        AuditLogEntry: {
+            id: string;
+            /** Format: date-time */
+            date: string;
+            /** @description What happened, as a sentence naming who did it, e.g. `Jane Doe (jane) removed John (john) from the team`. */
+            description: string;
+            actor: {
+                /** @description Who acted: the user's name, or `Identity provider`, `Project token` or `Argos` when no user did. */
+                name: string;
+                /** @description The user who acted, null when the team's Identity Provider, a project token or Argos did. */
+                user: components["schemas"]["User"] | null;
+                /** @description How the user signed in: `session` (the Argos app), `pat` (a personal access token), `oauth` (an OAuth app, the CLI or an MCP client). `scim` is the Identity Provider, `project_token` a project token. Null when Argos acted. */
+                authType: ("session" | "pat" | "oauth" | "scim" | "project_token") | null;
+                /** @description The Argos client the action came through: `cli` or `mcp`. Null for the app or a direct API call. */
+                source: ("cli" | "mcp") | null;
+                agent: components["schemas"]["Agent"] | null;
+            };
+            /** @description The project the action happened in. */
+            project: {
+                id: string;
+                name: string;
+            } | null;
+            /**
+             * @description What was done. `team.renamed`: Team renamed. `team.slug_changed`: Team URL changed. `team.deleted`: Team deleted. `member.invited`: Member invited. `invite.cancelled`: Invite cancelled. `invite_link.reset`: Invite link reset. `member.joined`: Member joined. `member.left`: Member left. `member.removed`: Member removed. `member.level_changed`: Member role changed. `team.default_level_changed`: Default access role changed. `domain.added`: Team domain added. `domain.removed`: Team domain removed. `github_sso.enabled`: GitHub SSO enabled. `github_sso.disabled`: GitHub SSO disabled. `saml.enabled`: SAML SSO enabled. `saml.disabled`: SAML SSO disabled. `saml.configured`: SAML configuration changed. `saml.removed`: SAML configuration removed. `auth_method.enforced`: Required sign-in method changed. `scim_token.generated`: SCIM token generated. `scim_token.revoked`: SCIM token revoked. `project_token.created`: Project token created. `project_token.renamed`: Project token renamed. `project_token.revoked`: Project token revoked. `member.access_token_revoked`: Personal access token revoked. `member.app_revoked`: Authorized application revoked. `spend_limit.updated`: Spend limit changed. `subscription.cancelled`: Subscription cancelled. `subscription.resumed`: Subscription resumed. `saml_addon.enabled`: SAML SSO add-on enabled. `saml_addon.disabled`: SAML SSO add-on disabled. `webhook.created`: Webhook created. `webhook.deleted`: Webhook deleted. `slack.disconnected`: Slack disconnected. `discord_channel.connected`: Discord channel connected. `discord_channel.removed`: Discord channel removed. `msteams_channel.connected`: Microsoft Teams channel connected. `msteams_channel.removed`: Microsoft Teams channel removed. `gitlab.connected`: GitLab connected. `gitlab.disconnected`: GitLab disconnected. `static_ip.enabled`: Static IP enabled. `static_ip.disabled`: Static IP disabled. `project.created`: Project created. `project.updated`: Project settings changed. `project.transferred`: Project transferred. `project.deleted`: Project deleted. `project.repository_linked`: Repository linked. `project.repository_unlinked`: Repository unlinked. `project.contributor_added`: Project contributor added. `project.contributor_level_changed`: Project contributor role changed. `project.contributor_removed`: Project contributor removed. `project.domain_updated`: Deployment domain changed. `project.custom_domain_added`: Custom domain added. `project.custom_domain_removed`: Custom domain removed. `automation_rule.created`: Automation created. `automation_rule.updated`: Automation updated. `automation_rule.deactivated`: Automation deactivated. `media.deleted`: Media deleted. `files.ignored`: Change ignored. `files.unignored`: Change unignored. `test.resolved`: Test resolved. `test.unresolved`: Test unresolved.
+             * @enum {string}
+             */
+            action: "team.renamed" | "team.slug_changed" | "team.deleted" | "member.invited" | "invite.cancelled" | "invite_link.reset" | "member.joined" | "member.left" | "member.removed" | "member.level_changed" | "team.default_level_changed" | "domain.added" | "domain.removed" | "github_sso.enabled" | "github_sso.disabled" | "saml.enabled" | "saml.disabled" | "saml.configured" | "saml.removed" | "auth_method.enforced" | "scim_token.generated" | "scim_token.revoked" | "project_token.created" | "project_token.renamed" | "project_token.revoked" | "member.access_token_revoked" | "member.app_revoked" | "spend_limit.updated" | "subscription.cancelled" | "subscription.resumed" | "saml_addon.enabled" | "saml_addon.disabled" | "webhook.created" | "webhook.deleted" | "slack.disconnected" | "discord_channel.connected" | "discord_channel.removed" | "msteams_channel.connected" | "msteams_channel.removed" | "gitlab.connected" | "gitlab.disconnected" | "static_ip.enabled" | "static_ip.disabled" | "project.created" | "project.updated" | "project.transferred" | "project.deleted" | "project.repository_linked" | "project.repository_unlinked" | "project.contributor_added" | "project.contributor_level_changed" | "project.contributor_removed" | "project.domain_updated" | "project.custom_domain_added" | "project.custom_domain_removed" | "automation_rule.created" | "automation_rule.updated" | "automation_rule.deactivated" | "media.deleted" | "files.ignored" | "files.unignored" | "test.resolved" | "test.unresolved";
+            /** @description What the action recorded, as it was when it happened, in the shape of its `action`. Null for an action that records nothing, or when it no longer fits. */
+            data: ({
+                from: string | null;
+                to: string | null;
+            } | {
+                from: string;
+                to: string;
+            } | {
+                email: string;
+                /** @enum {string} */
+                level: "owner" | "billing" | "member" | "contributor";
+            } | {
+                email: string;
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+                /** @enum {string} */
+                level: "owner" | "billing" | "member" | "contributor";
+                /** @enum {string} */
+                method: "invite" | "invite_link" | "email_domain" | "sso" | "scim";
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+                /** @enum {string} */
+                from: "owner" | "billing" | "member" | "contributor";
+                /** @enum {string} */
+                to: "owner" | "billing" | "member" | "contributor";
+            } | {
+                /** @enum {string} */
+                from: "owner" | "billing" | "member" | "contributor";
+                /** @enum {string} */
+                to: "owner" | "billing" | "member" | "contributor";
+            } | {
+                domain: string;
+            } | {
+                organization: string;
+            } | {
+                changes: components["schemas"]["AuditChange"][];
+            } | {
+                from: ("google" | "github" | "saml") | null;
+                to: ("google" | "github" | "saml") | null;
+            } | {
+                name: string;
+                projectNames: string[];
+                permissions: ("builds:write" | "deployments:write" | "projects:read" | "media:read" | "media:write")[];
+                expireAt: string | null;
+            } | {
+                name: string;
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+                name: string;
+            } | {
+                currency: ("usd" | "eur") | null;
+                from: {
+                    /** @description The spend limit in whole units of `currency`, null for none. */
+                    amount: number | null;
+                    /** @description Whether builds pause once the limit is reached. */
+                    pauseBuilds: boolean;
+                };
+                to: {
+                    /** @description The spend limit in whole units of `currency`, null for none. */
+                    amount: number | null;
+                    /** @description Whether builds pause once the limit is reached. */
+                    pauseBuilds: boolean;
+                };
+            } | {
+                reason: string | null;
+            } | {
+                url: string;
+                events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready")[];
+            } | {
+                url: string;
+            } | {
+                workspace: string;
+            } | {
+                projectName: string;
+                from: components["schemas"]["AuditAccountRef"];
+                to: components["schemas"]["AuditAccountRef"];
+            } | {
+                projectName: string;
+            } | {
+                /** @enum {string} */
+                provider: "github" | "gitlab" | "origin";
+                /** @description Its full name, owner/name. */
+                repository: string;
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+                /** @enum {string} */
+                level: "admin" | "reviewer" | "viewer";
+            } | {
+                member: components["schemas"]["AuditAccountRef"];
+                /** @enum {string} */
+                from: "admin" | "reviewer" | "viewer";
+                /** @enum {string} */
+                to: "admin" | "reviewer" | "viewer";
+            } | {
+                from: string | null;
+                to: string;
+            } | {
+                /** @description The commit carrying the fix, when one was given. */
+                commit: string | null;
+                /** @description The pull request whose description resolved it. */
+                pullRequest: {
+                    number: number;
+                    url: string;
+                } | null;
+            }) | null;
+        };
+        /** @description A coding agent acting on behalf of a user. */
+        Agent: {
+            /** @description Stable id of the agent, e.g. `claude-code`. `unknown` when it could not be identified. */
+            id: string;
+            /** @description Name to display, e.g. `Claude Code`. Null for an agent we cannot name. */
+            name: string | null;
+        };
+        /** @description A user or a team, as named when the action happened. */
+        AuditAccountRef: {
+            /** @description Id of the account. */
+            id: string;
+            slug: string;
+            name: string | null;
+        };
+        /** @description A setting the action changed. A secret or a nested setting keeps no value: both are null. */
+        AuditChange: {
+            field: string;
+            from: string | number | boolean | null;
+            to: string | number | boolean | null;
+        };
         /** @description A pending invitation to join a team. */
         TeamInvite: {
             id: string;
@@ -2770,13 +2946,6 @@ export interface components {
             agent: components["schemas"]["Agent"] | null;
             /** @description Date the review was created. */
             date: string;
-        };
-        /** @description A coding agent acting on behalf of a user. */
-        Agent: {
-            /** @description Stable id of the agent, e.g. `claude-code`. `unknown` when it could not be identified. */
-            id: string;
-            /** @description Name to display, e.g. `Claude Code`. Null for an agent we cannot name. */
-            name: string | null;
         };
         /** @description A deployment starts uploading its files. */
         DeploymentCreatedEvent: {
@@ -3857,6 +4026,90 @@ export interface operations {
                     "application/json": {
                         pageInfo: components["schemas"]["PageInfo"];
                         results: components["schemas"]["TeamMember"][];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAccountAuditLog: {
+        parameters: {
+            query?: {
+                /** @description Number of items per page (max 100) */
+                perPage?: string;
+                /** @description Page number */
+                page?: string;
+                /** @description Only these actions, comma-separated (e.g. `member.removed,member.level_changed`). */
+                actions?: string;
+                /** @description Only the actions of this user: the `user.id` of an entry or of `listAccountMembers`, which is the user's account id. */
+                userId?: string;
+                /** @description Only the actions on or after this date, as an ISO 8601 datetime. */
+                from?: string;
+                /** @description Only the actions before this date, as an ISO 8601 datetime. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Slug of the team. */
+                accountSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audit log entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pageInfo: components["schemas"]["PageInfo"];
+                        results: components["schemas"]["AuditLogEntry"][];
                     };
                 };
             };
