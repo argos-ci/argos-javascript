@@ -2,14 +2,11 @@ import type { Command } from "commander";
 
 import { unwrap } from "../../lib/api";
 import { formatTestResolution } from "../../lib/format";
-import { handleCliError, output, type BaseCommandOptions } from "../../lib/run";
-import { resolveProjectTarget } from "../../lib/target";
 import { jsonOption, testProjectPathOption, tokenOption } from "../../options";
+import { runProjectAction, type ProjectCommandOptions } from "../project/_run";
 
 const TEST_ID_DESCRIPTION =
   "Test ID, taken from a diff's `test.id` (see `argos build snapshots`)";
-
-type ResolveOptions = BaseCommandOptions & { commit?: string | undefined };
 
 /**
  * Register `test resolve`. Acts as a user, so it needs a personal access
@@ -30,25 +27,27 @@ export function registerTestResolve(test: Command) {
     .addOption(tokenOption)
     .addOption(testProjectPathOption)
     .addOption(jsonOption)
-    .action(async (testId: string, options: ResolveOptions) => {
-      try {
-        const { client, owner, project } = await resolveProjectTarget(options, {
+    .action(
+      (
+        testId: string,
+        options: ProjectCommandOptions & { commit?: string | undefined },
+      ) =>
+        runProjectAction({
+          options,
           auth: "user",
-        });
-        const result = unwrap(
-          await client.POST(
-            "/projects/{owner}/{project}/tests/{testId}/resolve",
-            {
-              params: { path: { owner, project, testId } },
-              body: options.commit ? { commit: options.commit } : {},
-            },
-          ),
-        );
-        output(result, options, formatTestResolution);
-      } catch (error) {
-        handleCliError(error, "user");
-      }
-    });
+          format: formatTestResolution,
+          handler: async ({ client, owner, project }) =>
+            unwrap(
+              await client.POST(
+                "/projects/{owner}/{project}/tests/{testId}/resolve",
+                {
+                  params: { path: { owner, project, testId } },
+                  body: options.commit ? { commit: options.commit } : {},
+                },
+              ),
+            ),
+        }),
+    );
 }
 
 /** Register `test unresolve`, which acts as a user like `test resolve`. */
@@ -62,20 +61,18 @@ export function registerTestUnresolve(test: Command) {
     .addOption(tokenOption)
     .addOption(testProjectPathOption)
     .addOption(jsonOption)
-    .action(async (testId: string, options: BaseCommandOptions) => {
-      try {
-        const { client, owner, project } = await resolveProjectTarget(options, {
-          auth: "user",
-        });
-        const result = unwrap(
-          await client.POST(
-            "/projects/{owner}/{project}/tests/{testId}/unresolve",
-            { params: { path: { owner, project, testId } } },
+    .action((testId: string, options: ProjectCommandOptions) =>
+      runProjectAction({
+        options,
+        auth: "user",
+        format: formatTestResolution,
+        handler: async ({ client, owner, project }) =>
+          unwrap(
+            await client.POST(
+              "/projects/{owner}/{project}/tests/{testId}/unresolve",
+              { params: { path: { owner, project, testId } } },
+            ),
           ),
-        );
-        output(result, options, formatTestResolution);
-      } catch (error) {
-        handleCliError(error, "user");
-      }
-    });
+      }),
+    );
 }

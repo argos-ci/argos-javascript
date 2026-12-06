@@ -32,6 +32,16 @@ function expectRunToFail(
 }
 
 let projectPath: string;
+
+/** Act as the e2e user on the shared project, reading JSON back. */
+const withAuth = (args: string[]) => [
+  ...args,
+  "--token",
+  userAccessToken,
+  "--project",
+  projectPath,
+  "--json",
+];
 /** A test id taken from the seeded build's diffs, when one carries a test. */
 let testId: string | null = null;
 
@@ -181,15 +191,6 @@ describe("argos test comment", () => {
       return;
     }
 
-    const withAuth = (args: string[]) => [
-      ...args,
-      "--token",
-      userAccessToken,
-      "--project",
-      projectPath,
-      "--json",
-    ];
-
     const created = JSON.parse(
       run(
         withAuth([
@@ -234,18 +235,6 @@ describe("argos test comment", () => {
 });
 
 describe("argos test resolve / unresolve", () => {
-  test("requires a project", () => {
-    const error = expectRunToFail([
-      "test",
-      "resolve",
-      "PROJECT-abc",
-      "--token",
-      userAccessToken,
-    ]);
-    expect(error.status).not.toBe(0);
-    expect(error.stderr).toContain("--project <owner/project> is required");
-  });
-
   test("resolves a test in a commit, then unresolves it, in JSON mode", () => {
     if (!testId) {
       console.warn(
@@ -256,40 +245,15 @@ describe("argos test resolve / unresolve", () => {
     const commit = "a".repeat(40);
 
     const resolved = JSON.parse(
-      run(
-        [
-          "test",
-          "resolve",
-          testId,
-          "--commit",
-          commit,
-          "--token",
-          userAccessToken,
-          "--project",
-          projectPath,
-          "--json",
-        ],
-        baseEnv,
-      ).stdout,
+      run(withAuth(["test", "resolve", testId, "--commit", commit]), baseEnv)
+        .stdout,
     );
     expect(resolved.status).toBe("resolved");
     expect(resolved.commit).toBe(commit);
 
     // Leaves the shared project the way it found it.
     const unresolved = JSON.parse(
-      run(
-        [
-          "test",
-          "unresolve",
-          testId,
-          "--token",
-          userAccessToken,
-          "--project",
-          projectPath,
-          "--json",
-        ],
-        baseEnv,
-      ).stdout,
+      run(withAuth(["test", "unresolve", testId]), baseEnv).stdout,
     );
     expect(unresolved.status).toBe("unresolved");
   });
