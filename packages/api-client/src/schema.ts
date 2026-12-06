@@ -1521,7 +1521,7 @@ export interface paths {
         };
         /**
          * List a project's deployments
-         * @description List a project's deployments, most recent first. Use `environment` to keep only the production ones: the deployments that answer "what is live right now?".
+         * @description List a project's deployments, most recent first. Use `environment` to keep only the production ones: the deployments that answer "what is live right now?". Use `branch` or `commitSha` to find the deployment of a branch or a commit, and `external` to tell the deployments hosted elsewhere from the ones Argos hosts.
          */
         get: operations["listProjectDeployments"];
         put?: never;
@@ -2804,6 +2804,8 @@ export interface components {
                     commitSha: components["schemas"]["GitCommitSha"];
                     /** Format: uri */
                     url: string;
+                    /** @description Whether the deployment is hosted outside Argos. */
+                    external: boolean;
                     createdAt: string;
                 };
             };
@@ -2834,6 +2836,8 @@ export interface components {
                     commitSha: components["schemas"]["GitCommitSha"];
                     /** Format: uri */
                     url: string;
+                    /** @description Whether the deployment is hosted outside Argos. */
+                    external: boolean;
                     createdAt: string;
                 };
             };
@@ -6937,6 +6941,8 @@ export interface operations {
                         commitSha: components["schemas"]["GitCommitSha"];
                         /** Format: uri */
                         url: string;
+                        /** @description Whether the deployment is hosted outside Argos. */
+                        external: boolean;
                         createdAt: string;
                     };
                 };
@@ -7016,6 +7022,8 @@ export interface operations {
                         commitSha: components["schemas"]["GitCommitSha"];
                         /** Format: uri */
                         url: string;
+                        /** @description Whether the deployment is hosted outside Argos. */
+                        external: boolean;
                         createdAt: string;
                     };
                 };
@@ -10986,6 +10994,14 @@ export interface operations {
                 page?: string;
                 /** @description Restrict to one environment. */
                 environment?: "preview" | "production";
+                /** @description Restrict to one status. */
+                status?: "pending" | "ready" | "error";
+                /** @description Restrict to the deployments hosted elsewhere (`true`) or to the ones Argos hosts (`false`). Omit for both. */
+                external?: "true" | "false";
+                /** @description Restrict to one branch. */
+                branch?: components["schemas"]["GitBranch"];
+                /** @description Restrict to one commit. */
+                commitSha?: components["schemas"]["GitCommitSha"];
             };
             header?: never;
             path: {
@@ -11014,6 +11030,8 @@ export interface operations {
                             commitSha: components["schemas"]["GitCommitSha"];
                             /** Format: uri */
                             url: string;
+                            /** @description Whether the deployment is hosted outside Argos. */
+                            external: boolean;
                             createdAt: string;
                         }[];
                     };
