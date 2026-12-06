@@ -1157,11 +1157,11 @@ export interface paths {
         };
         /**
          * List a project's events
-         * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready. Each event has the same shape as the body of a webhook request.
+         * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready, resolved tests regressing. Each event has the same shape as the body of a webhook request.
          *
          *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some were deleted before you read them.
          *
-         *     With a project token, the `user` and `dismissedBy` of a `build.reviewed` event are null.
+         *     With a project token, the events name no user: the `user` and `dismissedBy` of a `build.reviewed` event and the `resolvedBy` of a `test.regressed` event are null.
          */
         get: operations["listProjectEvents"];
         put?: never;
@@ -3084,15 +3084,15 @@ export interface components {
         };
         /** @description The test the event is about. */
         EventTest: {
-            /** @description The test identifier, as returned in a diff's `test.id`. */
+            /** @description Unique identifier of the test */
             id: string;
-            /** @description Name of the test. */
+            /** @description Name of the test */
             name: string;
-            /** @description Name of the build the test belongs to. */
+            /** @description Name of the build the test belongs to */
             buildName: string;
             /**
              * Format: uri
-             * @description The URL of the test page in Argos.
+             * @description URL of the test in Argos.
              */
             url: string;
         };
