@@ -7197,6 +7197,8 @@ export interface operations {
                         /** @description Whether the deployment is hosted outside Argos. */
                         external: boolean;
                         createdAt: string;
+                        /** @description The URL of the Storybook MCP the deployment serves, on its most stable host: its custom domain, then its production domain, then its branch URL. Null when the deployment holds no Storybook components manifest. */
+                        storybookMcpUrl: string | null;
                     };
                 };
             };
@@ -7278,6 +7280,8 @@ export interface operations {
                         /** @description Whether the deployment is hosted outside Argos. */
                         external: boolean;
                         createdAt: string;
+                        /** @description The URL of the Storybook MCP the deployment serves, on its most stable host: its custom domain, then its production domain, then its branch URL. Null when the deployment holds no Storybook components manifest. */
+                        storybookMcpUrl: string | null;
                     };
                 };
             };
@@ -11286,6 +11290,8 @@ export interface operations {
                             /** @description Whether the deployment is hosted outside Argos. */
                             external: boolean;
                             createdAt: string;
+                            /** @description The URL of the Storybook MCP the deployment serves, on its most stable host: its custom domain, then its production domain, then its branch URL. Null when the deployment holds no Storybook components manifest. */
+                            storybookMcpUrl: string | null;
                         }[];
                     };
                 };
