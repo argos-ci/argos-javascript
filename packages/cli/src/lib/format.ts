@@ -273,38 +273,34 @@ export function formatTest(test: TestDetails): string {
   if (test.lastSeenChange) {
     lines.push(`Last change: ${formatOccurrence(test.lastSeenChange)}`);
   }
-  lines.push(...getTestResolutionLines(test.resolution));
+  lines.push(formatTestResolution(test.resolution));
   lines.push(`URL: ${test.url}`);
   return lines.join("\n");
 }
 
-function getTestResolutionLines(resolution: TestResolution): string[] {
-  const lines = [`Resolution: ${resolution.status}`];
-  if (resolution.resolvedAt) {
+export function formatTestResolution(resolution: TestResolution): string {
+  const { status, resolvedAt, resolvedBy, commit, pullRequest } = resolution;
+  const { regressedAt, regressedBuild } = resolution;
+  const lines = [`Resolution: ${status}`];
+  if (resolvedAt) {
+    const by = resolvedBy ? ` by ${formatUser(resolvedBy)}` : "";
+    lines.push(`Resolved: ${resolvedAt}${by}`);
     lines.push(
-      `Resolved: ${resolution.resolvedAt}${resolution.resolvedBy ? ` by ${formatUser(resolution.resolvedBy)}` : ""}`,
-    );
-    lines.push(
-      resolution.commit
-        ? `Commit: ${resolution.commit} (only reference builds containing it can regress the test)`
+      commit
+        ? `Commit: ${commit} (only reference builds containing it can regress the test)`
         : "Commit: none (any reference build since the resolution can regress the test)",
     );
   }
-  if (resolution.pullRequest) {
-    lines.push(
-      `Pull request: #${resolution.pullRequest.number} ${resolution.pullRequest.url}`,
-    );
+  if (pullRequest) {
+    lines.push(`Pull request: #${pullRequest.number} ${pullRequest.url}`);
   }
-  if (resolution.regressedAt) {
-    lines.push(
-      `Regressed: ${resolution.regressedAt}${resolution.regressedBuild ? ` in build #${resolution.regressedBuild.number} ${resolution.regressedBuild.url}` : ""}`,
-    );
+  if (regressedAt) {
+    const where = regressedBuild
+      ? ` in build #${regressedBuild.number} ${regressedBuild.url}`
+      : "";
+    lines.push(`Regressed: ${regressedAt}${where}`);
   }
-  return lines;
-}
-
-export function formatTestResolution(resolution: TestResolution): string {
-  return getTestResolutionLines(resolution).join("\n");
+  return lines.join("\n");
 }
 
 export function formatTestChanges(changes: TestChange[]): string {

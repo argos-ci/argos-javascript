@@ -1,4 +1,5 @@
 import { Option, type Command } from "commander";
+import type { ArgosAPISchema } from "@argos-ci/api-client";
 import { unwrap } from "../../lib/api";
 import { formatTests } from "../../lib/format";
 import { fetchPages } from "../../lib/pagination";
@@ -22,8 +23,17 @@ type ListOptions = BaseCommandOptions &
   LimitOption & {
     buildName?: string | undefined;
     search?: string | undefined;
-    resolution?: "unresolved" | "resolved" | "regressed" | undefined;
+    resolution?: TestResolutionStatus | undefined;
   };
+
+type TestResolutionStatus =
+  ArgosAPISchema.components["schemas"]["TestResolutionStatus"];
+
+const RESOLUTION_CHOICES = [
+  "unresolved",
+  "resolved",
+  "regressed",
+] as const satisfies TestResolutionStatus[];
 
 export function registerTestList(test: Command) {
   test
@@ -40,7 +50,7 @@ export function registerTestList(test: Command) {
       new Option(
         "--resolution <status>",
         "Restrict to the tests with this resolution status, `regressed` to find the fixes that did not hold",
-      ).choices(["unresolved", "resolved", "regressed"]),
+      ).choices(RESOLUTION_CHOICES),
     )
     .addOption(limitOption)
     .addOption(tokenOption)
