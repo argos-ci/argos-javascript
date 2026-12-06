@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.1.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.1.0...%40argos-ci%2Fcore%407.1.1) (2026-12-06)
+
+### Bug Fixes
+
+* **core:** refuse media images over 100 million pixels before upload ([4d8688c](https://github.com/argos-ci/argos-javascript/commit/4d8688c31065633f8d3c87110a7eb4f2d6efa384))
+
+
 # [7.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.0.1...%40argos-ci%2Fcore%407.1.0) (2026-12-02)
 
 ### Features

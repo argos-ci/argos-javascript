@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.1.0...%40argos-ci%2Fcli%407.2.0) (2026-12-06)
+
+### Features
+
+* **cli:** filter project deployments and mark external ones ([b611d51](https://github.com/argos-ci/argos-javascript/commit/b611d5157fa15cc19d1bc9e41b391ee08e1d25a6))
+* **cli:** print the Storybook MCP URL after a deploy ([5e93251](https://github.com/argos-ci/argos-javascript/commit/5e932512007ae36a25e87cc396064ddb9d989e4b))
+* **cli:** read a team's audit log ([2eac2aa](https://github.com/argos-ci/argos-javascript/commit/2eac2aa12360a4315136924866f9fca3c803af64))
+* **cli:** resolve and unresolve a flaky test ([d10891d](https://github.com/argos-ci/argos-javascript/commit/d10891d47b77eb3d5e24228163e791f0ac0681cf))
+* **cli:** subscribe a webhook to test regressions ([4bb49e3](https://github.com/argos-ci/argos-javascript/commit/4bb49e34aa8857a846e2f85e0acdd54bd3e8d441)), closes [argos-ci/argos#2932](https://github.com/argos-ci/argos/issues/2932)
+
+
 # [7.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.0.1...%40argos-ci%2Fcli%407.1.0) (2026-12-02)
 
 ### Features

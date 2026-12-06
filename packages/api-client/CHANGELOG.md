@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.40.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.39.1...%40argos-ci%2Fapi-client%400.40.0) (2026-12-06)
+
+### Features
+
+* **api-client:** add test resolution endpoints ([ac9afbf](https://github.com/argos-ci/argos-javascript/commit/ac9afbf400d69207d5b3e435a22727734bc07e1c))
+* **api-client:** add the team audit log endpoint ([1f3b99f](https://github.com/argos-ci/argos-javascript/commit/1f3b99f8772d9f5a8102a3fcc3e32e53cc4f0dde)), closes [argos-ci/argos#2928](https://github.com/argos-ci/argos/issues/2928)
+* **cli:** subscribe a webhook to test regressions ([4bb49e3](https://github.com/argos-ci/argos-javascript/commit/4bb49e34aa8857a846e2f85e0acdd54bd3e8d441)), closes [argos-ci/argos#2932](https://github.com/argos-ci/argos/issues/2932)
+
+
 ## [0.39.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.39.0...%40argos-ci%2Fapi-client%400.39.1) (2026-12-02)
 
 **Note:** Version bump only for package @argos-ci/api-client

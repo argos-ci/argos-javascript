@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fpuppeteer%407.0.2...%40argos-ci%2Fpuppeteer%407.0.3) (2026-12-06)
+
+**Note:** Version bump only for package @argos-ci/puppeteer
+
+
+
+
+
 ## [7.0.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fpuppeteer%407.0.1...%40argos-ci%2Fpuppeteer%407.0.2) (2026-12-02)
 
 **Note:** Version bump only for package @argos-ci/puppeteer
