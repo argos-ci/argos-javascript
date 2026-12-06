@@ -96,7 +96,7 @@ humans, not CI.
 - **Project**: `project get` · `project update [--name …] [--summary-check …] [--default-user-level …] [--ignore-changes true|false] [--deployments true|false] …` · `project transfer --to <slug>` · `project contributor list|set|remove` · `project deployments [--environment preview|production]` · `project domain get|set <domain>`
 - **Project tokens**: `project token list` · `project token create --name <name> [--permissions <p…>] [--expire-at <iso> | --expires-in <days>]` · `project token revoke <tokenId>` · `account project-token list|revoke` · `account project-token create --projects <name…> --name <name> […]` (one token for several projects)
 - **Automation**: `automation list [--active true|false]` · `automation get <ruleId>` · `automation create|update [<ruleId>] --definition-file <path>` · `automation deactivate <ruleId>`
-- **Team**: `account get` · `account update --default-user-level <member|contributor>` · `account member list|set-level|remove` · `account invite list|create|cancel|reset-link` · `account domain list|add|remove`
+- **Team**: `account get` · `account update --default-user-level <member|contributor>` · `account member list|set-level|remove` · `account invite list|create|cancel|reset-link` · `account domain list|add|remove` · `account audit-log [--actions <action,…>] [--user <userId>] [--from <date>] [--to <date>]` (who did what in a team, most recent first; team owners only)
 - **Webhooks**: `webhook list` · `webhook get|delete <webhookId>` · `webhook create --url <https-url> --events <event…> [--projects <name…>]` (events: `build.completed`, `build.reviewed`, `deployment.created`, `deployment.ready`; every project, including future ones, unless `--projects` is given) · `webhook delivery list <webhookId> [--status pending|success|failed] [--event-id <id>]` · `webhook delivery get|resend <webhookId> <deliveryId>`
 - **Account**: `analytics --account <slug> [--from <date>] [--to <date>] [--group-by day|week|month] [--time-zone <iana>] [--project <name>]` · `create-project <name> --account <slug>` · `whoami`
 - **Media**: `media upload <files...> [--branch <b> | --pr <n>] [--state before|after] [--description <text>] [--visibility team|public] [--no-compress]` · `media list [--branch <b>] [--pr <n>] [--stage staged|published] [--search <q>] [--type image|video]` · `media get|delete|versions <mediaId>` · `media update <mediaId> [--name <n>] [--description <text>] [--branch <b>]`
@@ -107,8 +107,8 @@ humans, not CI.
 
 List commands (`build list`, `test list`, `change list`, `account member
 list`, `project contributor list`, `project deployments`, `automation list`,
-`account invite list`, `webhook delivery list`) follow pagination up to
-`--limit` (default 100).
+`account invite list`, `account audit-log`, `webhook delivery list`) follow
+pagination up to `--limit` (default 100).
 
 An `<anchor>` pins a comment to part of the screenshot, in normalized 0-1
 coordinates (`0.62,0.34` is 62% across, 34% down). Use `--anchor-area
@@ -209,6 +209,15 @@ Parallel builds:
 ```bash
 argos upload ./screenshots --parallel-nonce $ID --parallel-index $i --parallel-total $n
 argos finalize --parallel-nonce $ID
+```
+
+Find who did something in a team. Each entry names who acted, how they
+signed in, and the CLI, MCP or coding agent they acted through. `--user` takes
+the `user.id` from `account member list`:
+
+```bash
+argos account audit-log --account acme --actions member.removed,member.level_changed --json
+argos account audit-log --account acme --user <userId> --from 2026-11-01 --to 2026-11-30 --json
 ```
 
 Onboard someone onto a team and a project. Team roles (`owner`, `billing`,
