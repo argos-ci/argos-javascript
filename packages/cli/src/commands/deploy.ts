@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { Command } from "commander";
 import { Option } from "commander";
 import { deploy } from "@argos-ci/core";
@@ -48,6 +49,29 @@ export function getDeploySource(
     );
   }
   return { root: resolve(directory) };
+}
+
+const STORYBOOK_MCP_DOCS_URL = "https://argos-ci.com/docs/agents/storybook-mcp";
+
+/**
+ * What to print about the Storybook MCP after deploying a directory: the URL
+ * Argos serves it on, or, for a Storybook build without a components
+ * manifest, how to get one. Nothing for another site, nor when Argos predates
+ * the Storybook MCP and returns no URL.
+ */
+export function getStorybookMcpNotice(input: {
+  storybookMcpUrl: string | null | undefined;
+  isStorybookBuild: boolean;
+  hasComponentsManifest: boolean;
+}): string | null {
+  const { storybookMcpUrl, isStorybookBuild, hasComponentsManifest } = input;
+  if (storybookMcpUrl) {
+    return `Storybook MCP: ${storybookMcpUrl}`;
+  }
+  if (isStorybookBuild && !hasComponentsManifest) {
+    return `Turn on \`features.componentsManifest\` in your Storybook config (10.3 or later) to give coding agents your components through the Storybook MCP: ${STORYBOOK_MCP_DOCS_URL}`;
+  }
+  return null;
 }
 
 function isHttpUrl(value: string): boolean {
@@ -112,6 +136,18 @@ export function deployCommand(program: Command) {
             ? `Deployment reported: ${result.url}`
             : `Deployed: ${result.url}`,
         );
+        if ("root" in source) {
+          const notice = getStorybookMcpNotice({
+            storybookMcpUrl: result.storybookMcpUrl,
+            isStorybookBuild: existsSync(join(source.root, "iframe.html")),
+            hasComponentsManifest: existsSync(
+              join(source.root, "manifests", "components.json"),
+            ),
+          });
+          if (notice) {
+            console.log(notice);
+          }
+        }
       } catch (error) {
         if (error instanceof Error) {
           spinner.fail(

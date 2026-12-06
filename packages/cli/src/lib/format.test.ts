@@ -166,6 +166,7 @@ describe("formatDeployments", () => {
     url: "https://acme-web-feature.argos-ci.live/",
     external: false,
     createdAt: "2026-12-01T10:00:00.000Z",
+    storybookMcpUrl: null,
   } satisfies ProjectDeployment;
 
   it("reports an empty list", () => {

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CliError } from "../lib/cli-error";
-import { getDeploySource } from "./deploy";
+import { getDeploySource, getStorybookMcpNotice } from "./deploy";
 
 describe("getDeploySource", () => {
   it("deploys a directory on Argos", () => {
@@ -50,4 +50,50 @@ describe("getDeploySource", () => {
       );
     },
   );
+});
+
+describe("getStorybookMcpNotice", () => {
+  const url = "https://design-system-main-acme.argos-ci.live/mcp";
+
+  it.each([
+    {
+      name: "prints the MCP URL Argos serves",
+      input: {
+        storybookMcpUrl: url,
+        isStorybookBuild: true,
+        hasComponentsManifest: true,
+      },
+      expected: `Storybook MCP: ${url}`,
+    },
+    {
+      name: "suggests the manifest for a Storybook build without one",
+      input: {
+        storybookMcpUrl: null,
+        isStorybookBuild: true,
+        hasComponentsManifest: false,
+      },
+      expected:
+        "Turn on `features.componentsManifest` in your Storybook config (10.3 or later) to give coding agents your components through the Storybook MCP: https://argos-ci.com/docs/agents/storybook-mcp",
+    },
+    {
+      name: "says nothing for another site",
+      input: {
+        storybookMcpUrl: null,
+        isStorybookBuild: false,
+        hasComponentsManifest: false,
+      },
+      expected: null,
+    },
+    {
+      name: "says nothing when Argos returns no URL for a manifest",
+      input: {
+        storybookMcpUrl: undefined,
+        isStorybookBuild: true,
+        hasComponentsManifest: true,
+      },
+      expected: null,
+    },
+  ])("$name", ({ input, expected }) => {
+    expect(getStorybookMcpNotice(input)).toBe(expected);
+  });
 });
