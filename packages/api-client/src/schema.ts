@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get account analytics
-         * @description Retrieve build and screenshot metrics for an account. The personal access token must be scoped to the account.
+         * @description Retrieve build and screenshot metrics for an account. The personal API key must be scoped to the account.
          */
         get: operations["getAccountAnalytics"];
         put?: never;
@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * List an account's projects
-         * @description List the projects of an account that are visible to the authenticated user, most recently active first. Results are paginated. The token must be scoped to the account.
+         * @description List the projects of an account that are visible to the authenticated user, most recently active first. Results are paginated. Your personal API key or OAuth token must be scoped to the account.
          */
         get: operations["listProjects"];
         put?: never;
@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List a team's audit log
-         * @description List what was done in a team, most recent first, to find who did something: members joining, leaving or changing role, sign-in settings, tokens, webhooks and integrations, project settings, transfers and deletions, ignored changes. Each entry says who acted, how they signed in, and what changed. Requires administrator access to the team.
+         * @description List what was done in a team, most recent first, to find who did something: members joining, leaving or changing role, sign-in settings, API keys, webhooks and integrations, project settings, transfers and deletions, ignored changes. Each entry says who acted, how they signed in, and what changed. Requires administrator access to the team.
          */
         get: operations["listAccountAuditLog"];
         put?: never;
@@ -228,14 +228,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List an account's project tokens
-         * @description List every project token of an account, whatever projects they are linked to. Requires administrator access to the account.
+         * List an account's project API keys
+         * @description List every project API key of an account, whatever projects they are linked to. Requires administrator access to the account.
          */
         get: operations["listAccountProjectTokens"];
         put?: never;
         /**
-         * Create a project token for several projects
-         * @description Create a project token linked to one or more projects of an account. CI using it has to name the project it uploads to (`ARGOS_PROJECT`) when it is linked to several. Requires administrator access to the account, or to every listed project.
+         * Create a project API key for several projects
+         * @description Create a project API key linked to one or more projects of an account. CI using it has to name the project it uploads to (`ARGOS_PROJECT`) when it is linked to several. Requires administrator access to the account, or to every listed project.
          */
         post: operations["createAccountProjectToken"];
         delete?: never;
@@ -255,8 +255,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke a project token of an account
-         * @description Revoke a project token: CI using it is rejected from its next request. Requires administrator access to the account, or to every project the token is linked to.
+         * Revoke a project API key of an account
+         * @description Revoke a project API key: CI using it is rejected from its next request. Requires administrator access to the account, or to every project the API key is linked to.
          */
         delete: operations["deleteAccountProjectToken"];
         options?: never;
@@ -835,7 +835,7 @@ export interface paths {
         };
         /**
          * Get the current user
-         * @description Retrieve the user associated with the token used to authenticate the request, with the accounts (personal and teams) the token can access. Account slugs are the `owner` used in other API paths.
+         * @description Retrieve the authenticated user, with the accounts (personal and teams) you can access. Account slugs are the `owner` used in other API paths.
          */
         get: operations["getMe"];
         put?: never;
@@ -855,7 +855,7 @@ export interface paths {
         };
         /**
          * Get the current project
-         * @description Retrieve the project associated with the project token used to authenticate the request. Any project token can read it, whatever its permissions.
+         * @description Retrieve the project associated with the project API key used to authenticate the request. Any project API key can read it, whatever its permissions.
          */
         get: operations["getAuthProject"];
         put?: never;
@@ -897,7 +897,7 @@ export interface paths {
         put?: never;
         /**
          * Create a project
-         * @description Create a new project in an account you administer. The authenticated personal access token must be scoped to the target account, and the acting user must be an administrator of it.
+         * @description Create a new project in an account you administer. The authenticated personal API key must be scoped to the target account, and the acting user must be an administrator of it.
          */
         post: operations["createProject"];
         delete?: never;
@@ -939,13 +939,13 @@ export interface paths {
         };
         /**
          * List a project's automation rules
-         * @description List the automation rules of a project, most recent first. Requires administrator access to the project.
+         * @description List the automation rules of a project, most recent first. `listAutomationRuleRuns` tells how each one ran. Requires administrator access to the project.
          */
         get: operations["listAutomationRules"];
         put?: never;
         /**
          * Create an automation rule
-         * @description Create an automation rule on a project. Requires administrator access to the project. Action targets must belong to the project's account.
+         * @description Create an automation rule on a project, from a `graph`, or from `events`, `conditions` and `actions` for a rule whose actions run one after the other when every condition matches. Requires administrator access to the project. `getAutomationActionTargets` lists what actions can reach, and `testAutomationActions` sends an action once to check it.
          */
         post: operations["createAutomationRule"];
         delete?: never;
@@ -963,16 +963,20 @@ export interface paths {
         };
         /**
          * Get an automation rule
-         * @description Retrieve a single automation rule. Requires administrator access to the project.
+         * @description Retrieve a single automation rule, with the `graph` to edit and send back to `updateAutomationRule`. Requires administrator access to the project.
          */
         get: operations["getAutomationRule"];
         /**
          * Update an automation rule
-         * @description Replace an automation rule's definition. Requires administrator access to the project. The whole definition is replaced, so send the events, conditions and actions you want the rule to end up with.
+         * @description Replace an automation rule's definition. Requires administrator access to the project. The whole definition is replaced: send the `graph` the rule should end up with, or its `events`, `conditions` and `actions` for a rule without branches. Edit the `graph` that `getAutomationRule` returns and send it back. A rule that isn't `linear` (it branches, waits, runs on a schedule or matches any of several conditions) is replaced with a `graph` only: sending it `events`, `conditions` and `actions` is a 409. Runs waiting at a delay or a Wait for review go on with the new graph, and stop if it no longer has their step.
          */
         put: operations["updateAutomationRule"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete an automation rule
+         * @description Delete a rule, and cancel its runs waiting at a delay or a Wait for review. To stop it for a while instead, pause it with `deactivateAutomationRule`. Requires administrator access to the project.
+         */
+        delete: operations["deleteAutomationRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -988,10 +992,110 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deactivate an automation rule
-         * @description Stop a rule from firing. Rules are never deleted: a deactivated one keeps its run history, which is what tells you why something fired. Requires administrator access to the project.
+         * Pause an automation rule
+         * @description Stop a rule from running, and cancel its runs waiting at a delay or a Wait for review. A paused rule keeps its definition and run history: resume it with `activateAutomationRule`. Requires administrator access to the project.
          */
         post: operations["deactivateAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/automation-rules/{ruleId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume an automation rule
+         * @description Resume a paused rule: it runs again from the next event, or the next scheduled time. A project runs up to 100 rules at once. Requires administrator access to the project.
+         */
+        post: operations["activateAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/automation-rules/{ruleId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an automation rule's runs
+         * @description List the runs of an automation rule, most recent first: the event that ran it, the steps and paths it went through, where it waits, and what each action did, with the reason of a failure. Requires administrator access to the project.
+         */
+        get: operations["listAutomationRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/automation-actions/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what automation actions can reach
+         * @description List what the actions of a project's automation rules can reach: the Slack workspace, the Microsoft Teams and Discord channels and the webhooks they post to, the members they ask for a review or email, and the outside addresses they email, with whether each confirmed. Use the ids it returns in action payloads. Requires administrator access to the project.
+         */
+        get: operations["getAutomationActionTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/automation-actions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send automation actions as a test
+         * @description Send actions once, as a rule would on an event, to check what they post or email. Nothing is saved and no run is recorded. Argos sends them about the project's latest event of the kind: its latest build for `build.completed`, its latest reviewed build for `build.reviewed`, its latest regression for `test.regressed`, and its last 7 days of activity for `schedule`. A 409 when it has none yet. Only `sendSlackMessage`, `sendMsTeamsMessage`, `sendDiscordMessage` and `sendEmail` can be tested. A test email goes to the caller only. Requires administrator access to the project.
+         */
+        post: operations["testAutomationActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/automation-actions/email-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend an email confirmation
+         * @description Send the confirmation link again to an address outside the team that the project's `sendEmail` actions name, while it is `pending`. Argos sends an address one confirmation email a day. Requires administrator access to the project.
+         */
+        post: operations["resendAutomationEmailConfirmation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1050,14 +1154,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a project's tokens
-         * @description List the tokens linked to a project, including the ones linked to other projects too. Requires the reviewer role on the project.
+         * List a project's API keys
+         * @description List the API keys linked to a project, including the ones linked to other projects too. Requires the reviewer role on the project.
          */
         get: operations["listProjectTokens"];
         put?: never;
         /**
-         * Create a project token
-         * @description Create a token linked to a project, to set as `ARGOS_TOKEN` in CI. To rotate a token without downtime, create its replacement, update the CI secret, then revoke the old one. Requires administrator access to the project.
+         * Create a project API key
+         * @description Create an API key linked to a project, to set as `ARGOS_TOKEN` in CI. To rotate an API key without downtime, create its replacement, update the CI secret, then revoke the old one. Requires administrator access to the project.
          */
         post: operations["createProjectToken"];
         delete?: never;
@@ -1077,8 +1181,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke a project token
-         * @description Revoke a token linked to a project: CI using it is rejected from its next request. Requires administrator access to every project the token is linked to, or to the account.
+         * Revoke a project API key
+         * @description Revoke an API key linked to a project: CI using it is rejected from its next request. Requires administrator access to every project the API key is linked to, or to the account.
          */
         delete: operations["deleteProjectToken"];
         options?: never;
@@ -1097,7 +1201,7 @@ export interface paths {
         put?: never;
         /**
          * Transfer a project
-         * @description Move a project to another account, optionally renaming it. The token must be scoped to both accounts, and you must be an owner of both.
+         * @description Move a project to another account, optionally renaming it. Your personal API key or OAuth token must be scoped to both accounts, and you must be an owner of both.
          */
         post: operations["transferProject"];
         delete?: never;
@@ -1161,7 +1265,7 @@ export interface paths {
          *
          *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some were deleted before you read them.
          *
-         *     With a project token, the events name no user: the `user` and `dismissedBy` of a `build.reviewed` event and the `resolvedBy` of a `test.regressed` event are null.
+         *     With a project API key, the events name no user: the `user` and `dismissedBy` of a `build.reviewed` event and the `resolvedBy` of a `test.regressed` event are null.
          */
         get: operations["listProjectEvents"];
         put?: never;
@@ -1521,7 +1625,7 @@ export interface paths {
         };
         /**
          * List a project's tests
-         * @description List the tests currently running in a project, flakiest first. A test is listed when it appeared in the latest reference build of its build name. Tests that were deleted, renamed or skipped drop out. Use it to find what to stabilise: the first page is the project's flakiness backlog.
+         * @description List the tests currently running in a project, flakiest first. A test is listed when it appeared in the latest auto-approved build of its build name. Tests that were deleted, renamed or skipped drop out. Use it to find what to stabilise: the first page is the project's flakiness backlog.
          */
         get: operations["listTests"];
         put?: never;
@@ -1605,7 +1709,7 @@ export interface paths {
         };
         /**
          * Get a test and its flakiness metrics
-         * @description Get a test with its flakiness metrics over a period: how many builds ran it, how many times it changed, and how stable and consistent those changes were. The metrics also come bucketed over time, so you can tell a test that has always been flaky from one that started recently. Pair it with `listTestChanges` to see what actually keeps changing.
+         * @description Get a test with its flakiness metrics over a period: how many auto-approved builds ran it, how many times it changed, and whether the same change keeps coming back. The metrics also come bucketed over time, so you can tell a test that has always been flaky from one that started recently. Pair it with `listTestChanges` to see what actually keeps changing.
          */
         get: operations["getTest"];
         put?: never;
@@ -1818,6 +1922,54 @@ export interface paths {
     };
 }
 export interface webhooks {
+    "activity.summarized": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * activity.summarized
+         * @description An automation rule on a schedule summarizes the project's activity since its previous run. Argos sends it to the webhooks subscribed to `activity.summarized`. The body is also an item of the events feed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's `id`, the same on every attempt. Use it to ignore an event you already processed. */
+                    "webhook-id": string;
+                    /** @description When the request was sent, in seconds since the Unix epoch. Refuse a request more than 5 minutes away from your clock. */
+                    "webhook-timestamp": string;
+                    /** @description `v1,` followed by the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of your webhook secret after `whsec_`. Any [Standard Webhooks](https://www.standardwebhooks.com) library verifies it. */
+                    "webhook-signature": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ActivitySummarizedEvent"];
+                };
+            };
+            responses: {
+                /** @description Answer with any 2xx status within 10 seconds. Argos retries any other status or a timeout up to 3 more times over about 6 minutes. A redirect is not followed and not retried. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "build.completed": {
         parameters: {
             query?: never;
@@ -2072,7 +2224,7 @@ export interface components {
          */
         TeamUserLevel: "owner" | "billing" | "member" | "contributor";
         /**
-         * @description What a project token can do on its projects:
+         * @description What a project API key can do on its projects:
          *     - `builds:write`: Create, update and finalize builds and their screenshots.
          *     - `deployments:write`: Create and finalize deployments.
          *     - `projects:read`: Read builds, screenshot diffs, tests and deployments.
@@ -2308,13 +2460,351 @@ export interface components {
          * @enum {string}
          */
         DeploymentAuth: "public" | "domain-private" | "private";
+        /** @description A rule as a tree: `{ version: 1, trigger: { events, when, schedule }, steps }`. When an event of `events` matches `when`, the steps run in order. `when` is `{ match: "all" | "any", conditions }`: every condition must match, or one of them. With no conditions, every event matches. A `schedule` trigger runs at a time instead: `events` is `["schedule"]` alone, `when` has no conditions, and `schedule` is `{ frequency: "daily" | "weekdays" | "weekly", day, time, timeZone }`. Its steps send a summary of the project's activity since the previous time, and nothing when there was none. Branches, Wait for review and `requestReview` don't run on a schedule. A step is an action, `{ id, type: "action", action }`; a branch, `{ id, type: "branch", paths, otherwise }`; a delay, `{ id, type: "delay", minutes }`; or a Wait for review, `{ id, type: "waitForReview", timeoutMinutes, approved, rejected, timedOut }`. A branch runs the steps of its first path whose `when` matches, each path being `{ id, name, when, steps }` with one condition at least, or else the steps of `otherwise`, `{ id, steps }`. A delay holds the run for `minutes`, then runs the steps after it. A Wait for review holds the run until the build is approved or rejected, then runs the steps of `approved` or `rejected`, or those of `timedOut` after `timeoutMinutes`, each path being `{ id, steps }`. It needs `build.completed` as the trigger's only event. Nothing follows a branch or a Wait for review: put the steps after it in its paths. Ids are unique in the graph, up to 64 letters, digits, `-` or `_`. A graph has 50 steps at most, paths nest 5 deep and a branch has 10 paths. A delay or a timeout lasts 1 minute to 30 days. */
+        AutomationGraph: {
+            /** @constant */
+            version: 1;
+            trigger: {
+                events: ("build.completed" | "build.reviewed" | "test.regressed" | "schedule")[];
+                when: {
+                    /** @enum {string} */
+                    match: "all" | "any";
+                    conditions: (({
+                        /** @constant */
+                        type: "build-branch";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-conclusion";
+                        value: ("no-changes" | "changes-detected") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-mode";
+                        value: ("ci" | "monitoring") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-name";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-type";
+                        value: ("reference" | "check" | "orphan" | "skipped") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-by";
+                        /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                        value: ("person" | "agent" | "argos") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-state";
+                        value: ("approved" | "rejected" | "commented") | null;
+                    } | {
+                        /** @constant */
+                        type: "test-name";
+                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-merge-queue";
+                        /** @description Whether the build ran in a merge queue. */
+                        value: boolean;
+                    } | {
+                        /** @constant */
+                        type: "build-screenshot-count";
+                        /**
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @enum {string}
+                         */
+                        status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+                        /**
+                         * @description `gt`: more than `value`. `lt`: fewer than `value`.
+                         * @enum {string}
+                         */
+                        operator: "gt" | "lt";
+                        value: number;
+                    }) | {
+                        glob: {
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        };
+                    } | {
+                        not: ({
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-conclusion";
+                            value: ("no-changes" | "changes-detected") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-mode";
+                            value: ("ci" | "monitoring") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-name";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-type";
+                            value: ("reference" | "check" | "orphan" | "skipped") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-by";
+                            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                            value: ("person" | "agent" | "argos") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-state";
+                            value: ("approved" | "rejected" | "commented") | null;
+                        } | {
+                            /** @constant */
+                            type: "test-name";
+                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            value: string;
+                        }) | {
+                            glob: {
+                                /** @constant */
+                                type: "build-branch";
+                                value: string;
+                            };
+                        };
+                    })[];
+                };
+                /** @description When the rule runs, for the Schedule event only. */
+                schedule?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekdays" | "weekly";
+                    /**
+                     * @description The day a weekly schedule runs on. The other frequencies keep it unused.
+                     * @enum {string}
+                     */
+                    day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                    /** @description When it runs, as HH:MM, on the hour or half hour. */
+                    time: string;
+                    /** @description The IANA time zone of `time`, such as Europe/Paris. */
+                    timeZone: string;
+                };
+            };
+            steps: components["schemas"]["AutomationStep"][];
+        };
+        /** @description An action, a branch splitting into paths, a delay, or a wait for the build's review splitting into its outcomes. */
+        AutomationStep: {
+            id: string;
+            /** @constant */
+            type: "action";
+            action: components["schemas"]["AutomationActionInput"];
+        } | {
+            id: string;
+            /** @constant */
+            type: "branch";
+            paths: {
+                id: string;
+                name: string;
+                when: {
+                    /** @enum {string} */
+                    match: "all" | "any";
+                    conditions: (({
+                        /** @constant */
+                        type: "build-branch";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-conclusion";
+                        value: ("no-changes" | "changes-detected") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-mode";
+                        value: ("ci" | "monitoring") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-name";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-type";
+                        value: ("reference" | "check" | "orphan" | "skipped") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-by";
+                        /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                        value: ("person" | "agent" | "argos") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-state";
+                        value: ("approved" | "rejected" | "commented") | null;
+                    } | {
+                        /** @constant */
+                        type: "test-name";
+                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-merge-queue";
+                        /** @description Whether the build ran in a merge queue. */
+                        value: boolean;
+                    } | {
+                        /** @constant */
+                        type: "build-screenshot-count";
+                        /**
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @enum {string}
+                         */
+                        status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+                        /**
+                         * @description `gt`: more than `value`. `lt`: fewer than `value`.
+                         * @enum {string}
+                         */
+                        operator: "gt" | "lt";
+                        value: number;
+                    }) | {
+                        glob: {
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        };
+                    } | {
+                        not: ({
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-conclusion";
+                            value: ("no-changes" | "changes-detected") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-mode";
+                            value: ("ci" | "monitoring") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-name";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-type";
+                            value: ("reference" | "check" | "orphan" | "skipped") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-by";
+                            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                            value: ("person" | "agent" | "argos") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-state";
+                            value: ("approved" | "rejected" | "commented") | null;
+                        } | {
+                            /** @constant */
+                            type: "test-name";
+                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            value: string;
+                        }) | {
+                            glob: {
+                                /** @constant */
+                                type: "build-branch";
+                                value: string;
+                            };
+                        };
+                    })[];
+                };
+                steps: components["schemas"]["AutomationStep"][];
+            }[];
+            otherwise: {
+                id: string;
+                steps: components["schemas"]["AutomationStep"][];
+            };
+        } | {
+            id: string;
+            /** @constant */
+            type: "delay";
+            /** @description How long to wait before the steps after it. */
+            minutes: number;
+        } | {
+            id: string;
+            /** @constant */
+            type: "waitForReview";
+            /** @description How long to wait for an approval or a rejection. */
+            timeoutMinutes: number;
+            approved: {
+                id: string;
+                steps: components["schemas"]["AutomationStep"][];
+            };
+            rejected: {
+                id: string;
+                steps: components["schemas"]["AutomationStep"][];
+            };
+            timedOut: {
+                id: string;
+                steps: components["schemas"]["AutomationStep"][];
+            };
+        };
+        /** @description An action: its `type`, and a `payload` naming what it reaches. `getAutomationActionTargets` lists the ids and names to use. `sendSlackMessage` posts to a channel of the account's Slack workspace, by `slackId` when known, otherwise by `name`. `sendMsTeamsMessage` and `sendDiscordMessage` post to a channel by the `webhookId` the account registered for it. `callWebhook` sends the event that ran the rule to one of the account's webhooks covering the project, by its `webhookId`. `requestReview` asks up to 20 project members to review the build, by `userIds`. It runs on `build.completed` and `build.reviewed` only. `sendEmail` emails a summary of the build, or on a schedule of the project's activity, to up to 50 project members by `userIds` and 10 other addresses in `emails`, with an optional `note`. Argos asks each new address to confirm, and emails it only once it does. It doesn't run on `test.regressed`. */
+        AutomationActionInput: {
+            /** @constant */
+            type: "sendSlackMessage";
+            payload: {
+                /**
+                 * @description The channel's id in Slack, such as `C0123456789`. Used instead of `name` when set.
+                 * @default
+                 */
+                slackId: string;
+                /** @description The channel's name, such as `builds`, with or without `#`. */
+                name: string;
+            };
+        } | {
+            /** @constant */
+            type: "sendMsTeamsMessage";
+            payload: {
+                /** @description The `id` of a channel as `getAutomationActionTargets` lists it in `msTeamsChannels`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "sendDiscordMessage";
+            payload: {
+                /** @description The `id` of a channel as `getAutomationActionTargets` lists it in `discordChannels`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "callWebhook";
+            payload: {
+                /** @description The `id` of a webhook as `getAutomationActionTargets` lists it in `webhooks`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "requestReview";
+            payload: {
+                /** @description The users to ask. The `id` of a member as `getAutomationActionTargets` lists it in `members`. */
+                userIds: string[];
+            };
+        } | {
+            /** @constant */
+            type: "sendEmail";
+            payload: {
+                /** @description The users to email, empty for none. The `id` of a member as `getAutomationActionTargets` lists it in `members`. */
+                userIds: string[];
+                /**
+                 * @description Other addresses to email, such as people outside the team. Argos emails each new address once to ask for confirmation, and emails it only once it confirms.
+                 * @default []
+                 */
+                emails: string[];
+                /**
+                 * @description Plain text shown above the build summary, such as what to look at.
+                 * @default
+                 */
+                note: string;
+            };
+        };
         /**
-         * @description An event an automation rule can react to.
+         * @description What runs a rule. `build.completed`: a build finished comparing its screenshots. `build.reviewed`: someone submitted a review of a build. `test.regressed`: a test marked as fixed changed again. `schedule`: a time `trigger.schedule` sets, to send a summary of the project's activity.
          * @enum {string}
          */
-        AutomationEvent: "build.completed" | "build.reviewed";
-        /** @description A condition narrowing when a rule fires. Conditions are combined with AND; wrap one in `{ not: … }` to negate it, or `{ glob: … }` to match a branch by pattern. */
-        AutomationCondition: (({
+        AutomationEvent: "build.completed" | "build.reviewed" | "test.regressed" | "schedule";
+        /** @description A condition on the build, its review, or the test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
+        AutomationCondition: ({
             /** @constant */
             type: "build-branch";
             value: string;
@@ -2334,13 +2824,46 @@ export interface components {
             /** @constant */
             type: "build-type";
             value: ("reference" | "check" | "orphan" | "skipped") | null;
+        } | {
+            /** @constant */
+            type: "review-by";
+            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+            value: ("person" | "agent" | "argos") | null;
+        } | {
+            /** @constant */
+            type: "review-state";
+            value: ("approved" | "rejected" | "commented") | null;
+        } | {
+            /** @constant */
+            type: "test-name";
+            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+            value: string;
+        } | {
+            /** @constant */
+            type: "build-merge-queue";
+            /** @description Whether the build ran in a merge queue. */
+            value: boolean;
+        } | {
+            /** @constant */
+            type: "build-screenshot-count";
+            /**
+             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+             * @enum {string}
+             */
+            status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+            /**
+             * @description `gt`: more than `value`. `lt`: fewer than `value`.
+             * @enum {string}
+             */
+            operator: "gt" | "lt";
+            value: number;
         }) | {
             glob: {
                 /** @constant */
                 type: "build-branch";
                 value: string;
             };
-        }) | {
+        } | {
             not: ({
                 /** @constant */
                 type: "build-branch";
@@ -2361,34 +2884,26 @@ export interface components {
                 /** @constant */
                 type: "build-type";
                 value: ("reference" | "check" | "orphan" | "skipped") | null;
+            } | {
+                /** @constant */
+                type: "review-by";
+                /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                value: ("person" | "agent" | "argos") | null;
+            } | {
+                /** @constant */
+                type: "review-state";
+                value: ("approved" | "rejected" | "commented") | null;
+            } | {
+                /** @constant */
+                type: "test-name";
+                /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                value: string;
             }) | {
                 glob: {
                     /** @constant */
                     type: "build-branch";
                     value: string;
                 };
-            };
-        };
-        /** @description An action to run. Slack channels are addressed by `slackId` when known, otherwise by `name`; Teams and Discord by the id of a webhook registered on the project's account. */
-        AutomationActionInput: {
-            /** @constant */
-            type: "sendSlackMessage";
-            payload: {
-                /** @default  */
-                slackId: string;
-                name: string;
-            };
-        } | {
-            /** @constant */
-            type: "sendMsTeamsMessage";
-            payload: {
-                webhookId: string;
-            };
-        } | {
-            /** @constant */
-            type: "sendDiscordMessage";
-            payload: {
-                webhookId: string;
             };
         };
         /**
@@ -2526,9 +3041,9 @@ export interface components {
             awaitingReviewStatus: components["schemas"]["AwaitingReviewStatus"];
             /** @description Whether Argos comments on pull requests. */
             prCommentEnabled: boolean;
-            /** @description Whether builds can authenticate with a GitHub Actions OIDC token instead of a project token. */
+            /** @description Whether builds can authenticate with a GitHub Actions OIDC token instead of a project API key. */
             githubActionsOidcEnabled: boolean;
-            /** @description Whether builds from forked pull requests can be uploaded without a token. */
+            /** @description Whether builds from forked pull requests can be uploaded without an API key. */
             tokenlessAuthEnabled: boolean;
             /** @description Whether Argos serves the deployments it hosts for this project. Deployments hosted elsewhere are not affected. */
             deploymentEnabled: boolean;
@@ -2566,11 +3081,11 @@ export interface components {
             /** @description What happened, as a sentence naming who did it, e.g. `Jane Doe (jane) removed John (john) from the team`. */
             description: string;
             actor: {
-                /** @description Who acted: the user's name, or `Identity provider`, `Project token` or `Argos` when no user did. */
+                /** @description Who acted: the user's name, or `Identity provider`, `Project API key` or `Argos` when no user did. */
                 name: string;
-                /** @description The user who acted, null when the team's Identity Provider, a project token or Argos did. */
+                /** @description The user who acted, null when the team's Identity Provider, a project API key or Argos did. */
                 user: components["schemas"]["User"] | null;
-                /** @description How the user signed in: `session` (the Argos app), `pat` (a personal access token), `oauth` (an OAuth app, the CLI or an MCP client). `scim` is the Identity Provider, `project_token` a project token. Null when Argos acted. */
+                /** @description How the user signed in: `session` (the Argos app), `pat` (a personal API key), `oauth` (an OAuth app, the CLI or an MCP client). `scim` is the Identity Provider, `project_token` a project API key. Null when Argos acted. */
                 authType: ("session" | "pat" | "oauth" | "scim" | "project_token") | null;
                 /** @description The Argos client the action came through: `cli` or `mcp`. Null for the app or a direct API call. */
                 source: ("cli" | "mcp") | null;
@@ -2582,10 +3097,10 @@ export interface components {
                 name: string;
             } | null;
             /**
-             * @description What was done. `team.renamed`: Team renamed. `team.slug_changed`: Team URL changed. `team.deleted`: Team deleted. `member.invited`: Member invited. `invite.cancelled`: Invite cancelled. `invite_link.reset`: Invite link reset. `member.joined`: Member joined. `member.left`: Member left. `member.removed`: Member removed. `member.level_changed`: Member role changed. `team.default_level_changed`: Default access role changed. `domain.added`: Team domain added. `domain.removed`: Team domain removed. `github_sso.enabled`: GitHub SSO enabled. `github_sso.disabled`: GitHub SSO disabled. `saml.enabled`: SAML SSO enabled. `saml.disabled`: SAML SSO disabled. `saml.configured`: SAML configuration changed. `saml.removed`: SAML configuration removed. `auth_method.enforced`: Required sign-in method changed. `scim_token.generated`: SCIM token generated. `scim_token.revoked`: SCIM token revoked. `project_token.created`: Project token created. `project_token.renamed`: Project token renamed. `project_token.revoked`: Project token revoked. `member.access_token_revoked`: Personal access token revoked. `member.app_revoked`: Authorized application revoked. `spend_limit.updated`: Spend limit changed. `subscription.cancelled`: Subscription cancelled. `subscription.resumed`: Subscription resumed. `saml_addon.enabled`: SAML SSO add-on enabled. `saml_addon.disabled`: SAML SSO add-on disabled. `webhook.created`: Webhook created. `webhook.deleted`: Webhook deleted. `slack.disconnected`: Slack disconnected. `discord_channel.connected`: Discord channel connected. `discord_channel.removed`: Discord channel removed. `msteams_channel.connected`: Microsoft Teams channel connected. `msteams_channel.removed`: Microsoft Teams channel removed. `gitlab.connected`: GitLab connected. `gitlab.disconnected`: GitLab disconnected. `static_ip.enabled`: Static IP enabled. `static_ip.disabled`: Static IP disabled. `project.created`: Project created. `project.updated`: Project settings changed. `project.transferred`: Project transferred. `project.deleted`: Project deleted. `project.repository_linked`: Repository linked. `project.repository_unlinked`: Repository unlinked. `project.contributor_added`: Project contributor added. `project.contributor_level_changed`: Project contributor role changed. `project.contributor_removed`: Project contributor removed. `project.domain_updated`: Deployment domain changed. `project.custom_domain_added`: Custom domain added. `project.custom_domain_removed`: Custom domain removed. `automation_rule.created`: Automation created. `automation_rule.updated`: Automation updated. `automation_rule.deactivated`: Automation deactivated. `media.deleted`: Media deleted. `files.ignored`: Change ignored. `files.unignored`: Change unignored. `test.resolved`: Test resolved. `test.unresolved`: Test unresolved.
+             * @description What was done. `team.renamed`: Team renamed. `team.slug_changed`: Team URL changed. `team.deleted`: Team deleted. `member.invited`: Member invited. `invite.cancelled`: Invite cancelled. `invite_link.reset`: Invite link reset. `member.joined`: Member joined. `member.left`: Member left. `member.removed`: Member removed. `member.level_changed`: Member role changed. `team.default_level_changed`: Default access role changed. `domain.added`: Team domain added. `domain.removed`: Team domain removed. `github_sso.enabled`: GitHub SSO enabled. `github_sso.disabled`: GitHub SSO disabled. `saml.enabled`: SAML SSO enabled. `saml.disabled`: SAML SSO disabled. `saml.configured`: SAML configuration changed. `saml.removed`: SAML configuration removed. `auth_method.enforced`: Required sign-in method changed. `scim_token.generated`: SCIM token generated. `scim_token.revoked`: SCIM token revoked. `project_token.created`: Project API key created. `project_token.renamed`: Project API key renamed. `project_token.revoked`: Project API key revoked. `member.access_token_revoked`: Personal API key revoked. `member.app_revoked`: Authorized application revoked. `spend_limit.updated`: Spend limit changed. `subscription.cancelled`: Subscription cancelled. `subscription.resumed`: Subscription resumed. `saml_addon.enabled`: SAML SSO add-on enabled. `saml_addon.disabled`: SAML SSO add-on disabled. `webhook.created`: Webhook created. `webhook.deleted`: Webhook deleted. `slack.disconnected`: Slack disconnected. `discord_channel.connected`: Discord channel connected. `discord_channel.removed`: Discord channel removed. `msteams_channel.connected`: Microsoft Teams channel connected. `msteams_channel.removed`: Microsoft Teams channel removed. `gitlab.connected`: GitLab connected. `gitlab.disconnected`: GitLab disconnected. `static_ip.enabled`: Static IP enabled. `static_ip.disabled`: Static IP disabled. `project.created`: Project created. `project.updated`: Project settings changed. `project.transferred`: Project transferred. `project.deleted`: Project deleted. `project.repository_linked`: Repository linked. `project.repository_unlinked`: Repository unlinked. `project.contributor_added`: Project contributor added. `project.contributor_level_changed`: Project contributor role changed. `project.contributor_removed`: Project contributor removed. `project.domain_updated`: Deployment domain changed. `project.custom_domain_added`: Custom domain added. `project.custom_domain_removed`: Custom domain removed. `automation_rule.created`: Automation created. `automation_rule.updated`: Automation updated. `automation_rule.deactivated`: Automation paused. `automation_rule.activated`: Automation resumed. `automation_rule.deleted`: Automation deleted. `media.deleted`: Media deleted. `files.ignored`: Change ignored. `files.unignored`: Change unignored. `test.resolved`: Test resolved. `test.unresolved`: Test unresolved.
              * @enum {string}
              */
-            action: "team.renamed" | "team.slug_changed" | "team.deleted" | "member.invited" | "invite.cancelled" | "invite_link.reset" | "member.joined" | "member.left" | "member.removed" | "member.level_changed" | "team.default_level_changed" | "domain.added" | "domain.removed" | "github_sso.enabled" | "github_sso.disabled" | "saml.enabled" | "saml.disabled" | "saml.configured" | "saml.removed" | "auth_method.enforced" | "scim_token.generated" | "scim_token.revoked" | "project_token.created" | "project_token.renamed" | "project_token.revoked" | "member.access_token_revoked" | "member.app_revoked" | "spend_limit.updated" | "subscription.cancelled" | "subscription.resumed" | "saml_addon.enabled" | "saml_addon.disabled" | "webhook.created" | "webhook.deleted" | "slack.disconnected" | "discord_channel.connected" | "discord_channel.removed" | "msteams_channel.connected" | "msteams_channel.removed" | "gitlab.connected" | "gitlab.disconnected" | "static_ip.enabled" | "static_ip.disabled" | "project.created" | "project.updated" | "project.transferred" | "project.deleted" | "project.repository_linked" | "project.repository_unlinked" | "project.contributor_added" | "project.contributor_level_changed" | "project.contributor_removed" | "project.domain_updated" | "project.custom_domain_added" | "project.custom_domain_removed" | "automation_rule.created" | "automation_rule.updated" | "automation_rule.deactivated" | "media.deleted" | "files.ignored" | "files.unignored" | "test.resolved" | "test.unresolved";
+            action: "team.renamed" | "team.slug_changed" | "team.deleted" | "member.invited" | "invite.cancelled" | "invite_link.reset" | "member.joined" | "member.left" | "member.removed" | "member.level_changed" | "team.default_level_changed" | "domain.added" | "domain.removed" | "github_sso.enabled" | "github_sso.disabled" | "saml.enabled" | "saml.disabled" | "saml.configured" | "saml.removed" | "auth_method.enforced" | "scim_token.generated" | "scim_token.revoked" | "project_token.created" | "project_token.renamed" | "project_token.revoked" | "member.access_token_revoked" | "member.app_revoked" | "spend_limit.updated" | "subscription.cancelled" | "subscription.resumed" | "saml_addon.enabled" | "saml_addon.disabled" | "webhook.created" | "webhook.deleted" | "slack.disconnected" | "discord_channel.connected" | "discord_channel.removed" | "msteams_channel.connected" | "msteams_channel.removed" | "gitlab.connected" | "gitlab.disconnected" | "static_ip.enabled" | "static_ip.disabled" | "project.created" | "project.updated" | "project.transferred" | "project.deleted" | "project.repository_linked" | "project.repository_unlinked" | "project.contributor_added" | "project.contributor_level_changed" | "project.contributor_removed" | "project.domain_updated" | "project.custom_domain_added" | "project.custom_domain_removed" | "automation_rule.created" | "automation_rule.updated" | "automation_rule.deactivated" | "automation_rule.activated" | "automation_rule.deleted" | "media.deleted" | "files.ignored" | "files.unignored" | "test.resolved" | "test.unresolved";
             /** @description What the action recorded, as it was when it happened, in the shape of its `action`. Null for an action that records nothing, or when it no longer fits. */
             data: ({
                 from: string | null;
@@ -2655,7 +3170,7 @@ export interface components {
                 reason: string | null;
             } | {
                 url: string;
-                events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
+                events: ("activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
             } | {
                 url: string;
             } | {
@@ -2733,31 +3248,31 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description A token CI and the SDK authenticate with, set as `ARGOS_TOKEN`. Its value is only returned at creation. */
+        /** @description An API key CI and the SDK authenticate with, set as `ARGOS_TOKEN`. Its value is only returned at creation. */
         ProjectToken: {
             id: string;
             name: string;
-            /** @description Names of the projects of the account the token reaches, among the ones you can see. */
+            /** @description Names of the projects of the account the API key reaches, among the ones you can see. */
             projects: string[];
             permissions: components["schemas"]["ProjectTokenPermission"][];
             /** Format: date-time */
             createdAt: string;
             expireAt: string | null;
-            /** @description When CI last authenticated with the token, to a few minutes. Once it stops moving, a replaced token can be revoked safely. */
+            /** @description When CI last authenticated with the API key, to a few minutes. Once it stops moving, a replaced API key can be revoked safely. */
             lastUsedAt: string | null;
         };
         CreatedProjectToken: {
             id: string;
             name: string;
-            /** @description Names of the projects of the account the token reaches, among the ones you can see. */
+            /** @description Names of the projects of the account the API key reaches, among the ones you can see. */
             projects: string[];
             permissions: components["schemas"]["ProjectTokenPermission"][];
             /** Format: date-time */
             createdAt: string;
             expireAt: string | null;
-            /** @description When CI last authenticated with the token, to a few minutes. Once it stops moving, a replaced token can be revoked safely. */
+            /** @description When CI last authenticated with the API key, to a few minutes. Once it stops moving, a replaced API key can be revoked safely. */
             lastUsedAt: string | null;
-            /** @description The token itself. It is not stored and never returned again: save it now. */
+            /** @description The API key itself. It is not stored and never returned again: save it now. */
             token: string;
         };
         /** @description An endpoint Argos posts the events of an account's projects to. Its signing secret is only returned at creation. */
@@ -2769,7 +3284,7 @@ export interface components {
              */
             url: string;
             /** @description The events the webhook receives. */
-            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
+            events: ("activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
             /** @description Names of the projects the webhook receives the events of, or `null` for every project of the account, including the ones created later. */
             projects: string[] | null;
             /** Format: date-time */
@@ -2783,7 +3298,7 @@ export interface components {
              */
             url: string;
             /** @description The events the webhook receives. */
-            events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
+            events: ("activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
             /** @description Names of the projects the webhook receives the events of, or `null` for every project of the account, including the ones created later. */
             projects: string[] | null;
             /** Format: date-time */
@@ -2798,7 +3313,7 @@ export interface components {
             /** @description The `id` of the event delivered, its `webhook-id` header. */
             eventId: string;
             /** @enum {string} */
-            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
+            eventType: "activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
             attempts: number;
             /** @description When the latest attempt was made. */
             attemptedAt: string | null;
@@ -2817,7 +3332,7 @@ export interface components {
             /** @description The `id` of the event delivered, its `webhook-id` header. */
             eventId: string;
             /** @enum {string} */
-            eventType: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
+            eventType: "activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
             attempts: number;
             /** @description When the latest attempt was made. */
             attemptedAt: string | null;
@@ -2833,6 +3348,60 @@ export interface components {
             responseBody: string | null;
             /** @description The event, as the request body. */
             event: components["schemas"]["Event"];
+        };
+        /** @description An automation rule on a schedule summarizes the project's activity since its previous run. */
+        ActivitySummarizedEvent: {
+            /** @description Unique identifier of the event, the same on every delivery of it. Use it to ignore an event you already processed. */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "activity.summarized";
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            timestamp: string;
+            data: {
+                project: components["schemas"]["EventProject"];
+                /** @description The automation rule whose schedule ran. */
+                automationRule: {
+                    id: string;
+                    name: string;
+                };
+                summary: {
+                    /**
+                     * Format: date-time
+                     * @description Start of the period: the schedule's previous run.
+                     */
+                    from: string;
+                    /**
+                     * Format: date-time
+                     * @description End of the period: when the schedule ran.
+                     */
+                    to: string;
+                    /** @description Builds created in the period. */
+                    builds: number;
+                    /** @description Builds approved in the period, approvals Argos made itself left out. */
+                    approvedBuilds: number;
+                    /** @description Builds rejected in the period. */
+                    rejectedBuilds: number;
+                    /** @description Tests that regressed in the period. */
+                    regressedTests: number;
+                };
+            };
+        };
+        /** @description The project the event happened in. */
+        EventProject: {
+            id: string;
+            name: string;
+            account: components["schemas"]["Account"];
+            /**
+             * Format: uri
+             * @description The URL of the project in Argos.
+             */
+            url: string;
         };
         /** @description A build finishes comparing its screenshots. */
         BuildCompletedEvent: {
@@ -2852,17 +3421,6 @@ export interface components {
                 project: components["schemas"]["EventProject"];
                 build: components["schemas"]["Build"];
             };
-        };
-        /** @description The project the event happened in. */
-        EventProject: {
-            id: string;
-            name: string;
-            account: components["schemas"]["Account"];
-            /**
-             * Format: uri
-             * @description The URL of the project in Argos.
-             */
-            url: string;
         };
         /** @description Build */
         Build: {
@@ -3132,7 +3690,7 @@ export interface components {
             previousBuilds: number;
         };
         /** @description Something that happened in a project. */
-        Event: components["schemas"]["BuildCompletedEvent"] | components["schemas"]["BuildReviewedEvent"] | components["schemas"]["DeploymentCreatedEvent"] | components["schemas"]["DeploymentReadyEvent"] | components["schemas"]["TestRegressedEvent"];
+        Event: components["schemas"]["ActivitySummarizedEvent"] | components["schemas"]["BuildCompletedEvent"] | components["schemas"]["BuildReviewedEvent"] | components["schemas"]["DeploymentCreatedEvent"] | components["schemas"]["DeploymentReadyEvent"] | components["schemas"]["TestRegressedEvent"];
         InviteLink: {
             /**
              * Format: uri
@@ -3299,10 +3857,10 @@ export interface components {
             id: string;
             slug: string;
             name: string | null;
-            /** @description The accounts this token can access: the personal account and the teams selected when the token was created or authorized. */
+            /** @description The accounts your personal API key or OAuth token can access: the personal account and the teams selected when it was created or authorized. */
             accounts: components["schemas"]["MeAccount"][];
         };
-        /** @description An account (personal or team) accessible to the token. */
+        /** @description An account (personal or team) you can access. */
         MeAccount: {
             id: string;
             /** @description Account slug, used as the `owner` in API paths. */
@@ -3311,13 +3869,17 @@ export interface components {
             /** @enum {string} */
             type: "user" | "team";
         };
-        /** @description A rule that runs actions when a build event matches its conditions. */
+        /** @description A rule that runs actions when an event matches its conditions, or on a schedule. */
         AutomationRule: {
             id: string;
             name: string;
-            /** @description Whether the rule still fires. Deactivated rules keep their run history. */
+            /** @description Whether the rule still runs. A deactivated rule keeps its run history. */
             active: boolean;
+            /** @description Whether `events`, `conditions` and `actions` describe the rule exactly: the actions run one after the other when every condition matches. `false` for a rule that branches, waits, runs on a schedule or matches any of several conditions: `conditions` then lists the trigger's only, `actions` the actions of every path, and `graph` is the rule. Such a rule is updated with a `graph` only. */
+            linear: boolean;
+            graph: components["schemas"]["AutomationGraphOutput"];
             events: components["schemas"]["AutomationEvent"][];
+            /** @description The trigger's conditions. `graph.trigger.when.match` says whether all or any of them must match. */
             conditions: components["schemas"]["AutomationConditionOutput"][];
             /** @description The actions as stored, with their targets already resolved (a Slack channel id, a webhook id). */
             actions: {
@@ -3330,6 +3892,96 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description A run of an automation rule: the path it took through the rule's graph and what each action did. */
+        AutomationRun: {
+            id: string;
+            event: components["schemas"]["AutomationEvent"];
+            /**
+             * @description `running` while an action runs. `waiting` at a delay or a Wait for review, until `waitUntil` at the latest. `success` once every action succeeded, `failed` when one didn't. `cancelled` when its wait stopped for good, as `cancelReason` says. `skipped` for a scheduled run with no activity to send.
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+            /** @description The build the run is about: the build that completed or was reviewed, or the reference build that caught the test regressing. Null on a schedule, or once the build is deleted. */
+            buildNumber: number | null;
+            /** @description The ids of the steps and paths of the rule's `graph` the run went through, in order. Null for a run from before runs recorded it. */
+            visitedNodeIds: string[] | null;
+            /** @description The delay or Wait for review step the run waits at, or was cancelled at. */
+            waitStepId: string | null;
+            /** @description When a waiting run goes on at the latest. */
+            waitUntil: string | null;
+            /** @description Why its wait stopped. `replaced`: a newer build of the pull request replaced its build. `ruleDeactivated`: the rule was deactivated. `stepRemoved`: the rule was edited and no longer has the step it waited at. `sourceGone`: its build or review was deleted, or its test is no longer regressed. */
+            cancelReason: ("replaced" | "ruleDeactivated" | "stepRemoved" | "sourceGone") | null;
+            /** @description The actions it ran, in order. */
+            actionRuns: components["schemas"]["AutomationActionRun"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description An action a run of a rule ran. */
+        AutomationActionRun: {
+            id: string;
+            /** @description The `id` of the action step in the rule's `graph`. Null for a run from before runs recorded it. */
+            stepId: string | null;
+            /** @description The action's `type`, such as `sendSlackMessage`. */
+            action: string;
+            /**
+             * @description `pending` and `progress` until it ends, then `success`, or `failed` with a `failureReason`. `error`: Argos couldn't run it. `aborted`: it was stopped before it ran.
+             * @enum {string}
+             */
+            status: "pending" | "progress" | "success" | "failed" | "error" | "aborted";
+            /** @description Why it failed, such as a channel that was archived or recipients who all left the project. Null unless it failed. */
+            failureReason: string | null;
+            completedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description What the actions of a project's automation rules can reach, with the ids their payloads take. */
+        AutomationActionTargets: {
+            /** @description The Slack workspace `sendSlackMessage` posts to, by channel name or id. Null when the account has none connected: connect one in its integration settings. */
+            slack: {
+                /** @description The workspace's name. */
+                workspace: string;
+                /** @description Whether the Argos app has every permission it needs. When `false`, connect Slack again in the account's integration settings. */
+                upToDate: boolean;
+            } | null;
+            /** @description The Microsoft Teams channels the account registered, which `sendMsTeamsMessage` posts to by `webhookId`. */
+            msTeamsChannels: {
+                id: string;
+                name: string;
+            }[];
+            /** @description The Discord channels the account registered, which `sendDiscordMessage` posts to by `webhookId`. */
+            discordChannels: {
+                id: string;
+                name: string;
+            }[];
+            /** @description The account's webhooks covering the project, which `callWebhook` sends the event to by `webhookId`. Null when you aren't an administrator of the account: only they can see them. */
+            webhooks: {
+                id: string;
+                /** Format: uri */
+                url: string;
+                /** @description The events it receives on its own, besides the ones rules send it. */
+                events: ("activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
+            }[] | null;
+            /** @description The users who can view the project, which `requestReview` and `sendEmail` reach by `userIds`. */
+            members: components["schemas"]["User"][];
+            /** @description The addresses outside the team that the project's `sendEmail` actions name in `emails`. */
+            emailAddresses: {
+                /** Format: email */
+                email: string;
+                /**
+                 * @description `pending` until the address confirms it wants the emails, through the link Argos sent it. Only a `confirmed` address gets them. A pending address can be sent the link again with `resendAutomationEmailConfirmation`.
+                 * @enum {string}
+                 */
+                status: "pending" | "confirmed" | "unsubscribed";
+            }[];
+        };
+        /** @description What a test of automation actions was sent about. */
+        AutomationTest: {
+            event: components["schemas"]["AutomationEvent"];
+            /** @description The build the actions were sent about. Null for `schedule`, whose test sums up the last 7 days. */
+            buildNumber: number | null;
         };
         /** @description A contributor explicitly granted access to a project. Team owners and members reach every project without appearing here. */
         ProjectContributor: {
@@ -3608,17 +4260,17 @@ export interface components {
         };
         /** @description Flakiness metrics of a test over the requested period. */
         TestMetrics: {
-            /** @description Number of builds in which this test ran over the metrics period. */
+            /** @description Number of auto-approved builds that compared this test over the metrics period. Pull request builds don't count. */
             total: number;
-            /** @description Number of times the test changed (produced a diff) over the metrics period. */
+            /** @description Number of those builds in which the test changed (produced a diff), ignored changes included. `changes / total` is the test's change rate. */
             changes: number;
-            /** @description Number of changes that were seen only once over the metrics period. A high ratio of unique changes is a strong flakiness signal. */
+            /** @description Number of one-off changes: distinct changes seen on a single day of the metrics period. A change made on purpose is usually one, since it becomes the baseline once merged. */
             uniqueChanges: number;
-            /** @description Ratio of builds without a change, between 0 and 1. `1` means the test never changed. */
+            /** @description Share of builds in which the test did not change (`1 - changes / total`), between 0 and 1. `1` means the test never changed. */
             stability: number;
-            /** @description How consistent the changes are, between 0 and 1. `1` means changes repeat the same way; a low value means changes are erratic. */
+            /** @description Share of changes that were one-offs (`uniqueChanges / changes`), between 0 and 1. `1` when every change was seen once or the test never changed. A low value means the same change keeps coming back, a strong flakiness signal. */
             consistency: number;
-            /** @description Overall flakiness score between 0 and 1, derived from stability and consistency. `0` means stable, `1` means highly flaky. */
+            /** @description Flakiness score between 0 and 1: `1 - (stability + consistency) / 2`. `0` means stable, and Argos flags a test as flaky from `0.35`. A score, not a rate: for the share of builds in which the test changed, use `changes / total`. */
             flakiness: number;
         };
         /** @description A test change: a specific visual difference (fingerprint) of a test that can be ignored to silence flaky changes. */
@@ -3627,7 +4279,7 @@ export interface components {
             id: string;
             /** @description Whether this change is currently ignored. Ignored changes no longer require review and are automatically approved. */
             ignored: boolean;
-            /** @description Number of times this change has been seen over the metrics period. A high count for a recurring change is a strong flakiness signal. */
+            /** @description Number of auto-approved builds that saw this change over the metrics period. A high count for a recurring change is a strong flakiness signal. */
             occurrences: number;
         };
         /** @description The review requests standing on a build. */
@@ -3707,7 +4359,7 @@ export interface components {
              * @description Start of the time bucket.
              */
             date: string;
-            /** @description Number of builds in which the test ran in this bucket. */
+            /** @description Number of auto-approved builds that compared the test in this bucket. */
             total: number;
             /** @description Number of times the test changed in this bucket. */
             changes: number;
@@ -3740,7 +4392,7 @@ export interface components {
             id: string;
             /** @description Whether this change is currently ignored. Ignored changes no longer require review and are automatically approved. */
             ignored: boolean;
-            /** @description Number of times this change has been seen over the metrics period. A high count for a recurring change is a strong flakiness signal. */
+            /** @description Number of auto-approved builds that saw this change over the metrics period. A high count for a recurring change is a strong flakiness signal. */
             occurrences: number;
             /** @description The first time this change was seen over the period. */
             firstSeen: components["schemas"]["TestChangeOccurrence"];
@@ -3759,8 +4411,346 @@ export interface components {
                 changes: number;
             } | null;
         };
-        /** @description A condition narrowing when a rule fires. Conditions are combined with AND; wrap one in `{ not: … }` to negate it, or `{ glob: … }` to match a branch by pattern. */
-        AutomationConditionOutput: (({
+        /** @description A rule as a tree: `{ version: 1, trigger: { events, when, schedule }, steps }`. When an event of `events` matches `when`, the steps run in order. `when` is `{ match: "all" | "any", conditions }`: every condition must match, or one of them. With no conditions, every event matches. A `schedule` trigger runs at a time instead: `events` is `["schedule"]` alone, `when` has no conditions, and `schedule` is `{ frequency: "daily" | "weekdays" | "weekly", day, time, timeZone }`. Its steps send a summary of the project's activity since the previous time, and nothing when there was none. Branches, Wait for review and `requestReview` don't run on a schedule. A step is an action, `{ id, type: "action", action }`; a branch, `{ id, type: "branch", paths, otherwise }`; a delay, `{ id, type: "delay", minutes }`; or a Wait for review, `{ id, type: "waitForReview", timeoutMinutes, approved, rejected, timedOut }`. A branch runs the steps of its first path whose `when` matches, each path being `{ id, name, when, steps }` with one condition at least, or else the steps of `otherwise`, `{ id, steps }`. A delay holds the run for `minutes`, then runs the steps after it. A Wait for review holds the run until the build is approved or rejected, then runs the steps of `approved` or `rejected`, or those of `timedOut` after `timeoutMinutes`, each path being `{ id, steps }`. It needs `build.completed` as the trigger's only event. Nothing follows a branch or a Wait for review: put the steps after it in its paths. Ids are unique in the graph, up to 64 letters, digits, `-` or `_`. A graph has 50 steps at most, paths nest 5 deep and a branch has 10 paths. A delay or a timeout lasts 1 minute to 30 days. */
+        AutomationGraphOutput: {
+            /** @constant */
+            version: 1;
+            trigger: {
+                events: ("build.completed" | "build.reviewed" | "test.regressed" | "schedule")[];
+                when: {
+                    /** @enum {string} */
+                    match: "all" | "any";
+                    conditions: (({
+                        /** @constant */
+                        type: "build-branch";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-conclusion";
+                        value: ("no-changes" | "changes-detected") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-mode";
+                        value: ("ci" | "monitoring") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-name";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-type";
+                        value: ("reference" | "check" | "orphan" | "skipped") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-by";
+                        /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                        value: ("person" | "agent" | "argos") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-state";
+                        value: ("approved" | "rejected" | "commented") | null;
+                    } | {
+                        /** @constant */
+                        type: "test-name";
+                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-merge-queue";
+                        /** @description Whether the build ran in a merge queue. */
+                        value: boolean;
+                    } | {
+                        /** @constant */
+                        type: "build-screenshot-count";
+                        /**
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @enum {string}
+                         */
+                        status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+                        /**
+                         * @description `gt`: more than `value`. `lt`: fewer than `value`.
+                         * @enum {string}
+                         */
+                        operator: "gt" | "lt";
+                        value: number;
+                    }) | {
+                        glob: {
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        };
+                    } | {
+                        not: ({
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-conclusion";
+                            value: ("no-changes" | "changes-detected") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-mode";
+                            value: ("ci" | "monitoring") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-name";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-type";
+                            value: ("reference" | "check" | "orphan" | "skipped") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-by";
+                            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                            value: ("person" | "agent" | "argos") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-state";
+                            value: ("approved" | "rejected" | "commented") | null;
+                        } | {
+                            /** @constant */
+                            type: "test-name";
+                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            value: string;
+                        }) | {
+                            glob: {
+                                /** @constant */
+                                type: "build-branch";
+                                value: string;
+                            };
+                        };
+                    })[];
+                };
+                /** @description When the rule runs, for the Schedule event only. */
+                schedule?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekdays" | "weekly";
+                    /**
+                     * @description The day a weekly schedule runs on. The other frequencies keep it unused.
+                     * @enum {string}
+                     */
+                    day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                    /** @description When it runs, as HH:MM, on the hour or half hour. */
+                    time: string;
+                    /** @description The IANA time zone of `time`, such as Europe/Paris. */
+                    timeZone: string;
+                };
+            };
+            steps: components["schemas"]["AutomationStepOutput"][];
+        };
+        /** @description An action, a branch splitting into paths, a delay, or a wait for the build's review splitting into its outcomes. */
+        AutomationStepOutput: {
+            id: string;
+            /** @constant */
+            type: "action";
+            action: components["schemas"]["AutomationActionInputOutput"];
+        } | {
+            id: string;
+            /** @constant */
+            type: "branch";
+            paths: {
+                id: string;
+                name: string;
+                when: {
+                    /** @enum {string} */
+                    match: "all" | "any";
+                    conditions: (({
+                        /** @constant */
+                        type: "build-branch";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-conclusion";
+                        value: ("no-changes" | "changes-detected") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-mode";
+                        value: ("ci" | "monitoring") | null;
+                    } | {
+                        /** @constant */
+                        type: "build-name";
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-type";
+                        value: ("reference" | "check" | "orphan" | "skipped") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-by";
+                        /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                        value: ("person" | "agent" | "argos") | null;
+                    } | {
+                        /** @constant */
+                        type: "review-state";
+                        value: ("approved" | "rejected" | "commented") | null;
+                    } | {
+                        /** @constant */
+                        type: "test-name";
+                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        value: string;
+                    } | {
+                        /** @constant */
+                        type: "build-merge-queue";
+                        /** @description Whether the build ran in a merge queue. */
+                        value: boolean;
+                    } | {
+                        /** @constant */
+                        type: "build-screenshot-count";
+                        /**
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @enum {string}
+                         */
+                        status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+                        /**
+                         * @description `gt`: more than `value`. `lt`: fewer than `value`.
+                         * @enum {string}
+                         */
+                        operator: "gt" | "lt";
+                        value: number;
+                    }) | {
+                        glob: {
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        };
+                    } | {
+                        not: ({
+                            /** @constant */
+                            type: "build-branch";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-conclusion";
+                            value: ("no-changes" | "changes-detected") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-mode";
+                            value: ("ci" | "monitoring") | null;
+                        } | {
+                            /** @constant */
+                            type: "build-name";
+                            value: string;
+                        } | {
+                            /** @constant */
+                            type: "build-type";
+                            value: ("reference" | "check" | "orphan" | "skipped") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-by";
+                            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                            value: ("person" | "agent" | "argos") | null;
+                        } | {
+                            /** @constant */
+                            type: "review-state";
+                            value: ("approved" | "rejected" | "commented") | null;
+                        } | {
+                            /** @constant */
+                            type: "test-name";
+                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            value: string;
+                        }) | {
+                            glob: {
+                                /** @constant */
+                                type: "build-branch";
+                                value: string;
+                            };
+                        };
+                    })[];
+                };
+                steps: components["schemas"]["AutomationStepOutput"][];
+            }[];
+            otherwise: {
+                id: string;
+                steps: components["schemas"]["AutomationStepOutput"][];
+            };
+        } | {
+            id: string;
+            /** @constant */
+            type: "delay";
+            /** @description How long to wait before the steps after it. */
+            minutes: number;
+        } | {
+            id: string;
+            /** @constant */
+            type: "waitForReview";
+            /** @description How long to wait for an approval or a rejection. */
+            timeoutMinutes: number;
+            approved: {
+                id: string;
+                steps: components["schemas"]["AutomationStepOutput"][];
+            };
+            rejected: {
+                id: string;
+                steps: components["schemas"]["AutomationStepOutput"][];
+            };
+            timedOut: {
+                id: string;
+                steps: components["schemas"]["AutomationStepOutput"][];
+            };
+        };
+        /** @description An action: its `type`, and a `payload` naming what it reaches. `getAutomationActionTargets` lists the ids and names to use. `sendSlackMessage` posts to a channel of the account's Slack workspace, by `slackId` when known, otherwise by `name`. `sendMsTeamsMessage` and `sendDiscordMessage` post to a channel by the `webhookId` the account registered for it. `callWebhook` sends the event that ran the rule to one of the account's webhooks covering the project, by its `webhookId`. `requestReview` asks up to 20 project members to review the build, by `userIds`. It runs on `build.completed` and `build.reviewed` only. `sendEmail` emails a summary of the build, or on a schedule of the project's activity, to up to 50 project members by `userIds` and 10 other addresses in `emails`, with an optional `note`. Argos asks each new address to confirm, and emails it only once it does. It doesn't run on `test.regressed`. */
+        AutomationActionInputOutput: {
+            /** @constant */
+            type: "sendSlackMessage";
+            payload: {
+                /**
+                 * @description The channel's id in Slack, such as `C0123456789`. Used instead of `name` when set.
+                 * @default
+                 */
+                slackId: string;
+                /** @description The channel's name, such as `builds`, with or without `#`. */
+                name: string;
+            };
+        } | {
+            /** @constant */
+            type: "sendMsTeamsMessage";
+            payload: {
+                /** @description The `id` of a channel as `getAutomationActionTargets` lists it in `msTeamsChannels`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "sendDiscordMessage";
+            payload: {
+                /** @description The `id` of a channel as `getAutomationActionTargets` lists it in `discordChannels`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "callWebhook";
+            payload: {
+                /** @description The `id` of a webhook as `getAutomationActionTargets` lists it in `webhooks`. */
+                webhookId: string;
+            };
+        } | {
+            /** @constant */
+            type: "requestReview";
+            payload: {
+                /** @description The users to ask. The `id` of a member as `getAutomationActionTargets` lists it in `members`. */
+                userIds: string[];
+            };
+        } | {
+            /** @constant */
+            type: "sendEmail";
+            payload: {
+                /** @description The users to email, empty for none. The `id` of a member as `getAutomationActionTargets` lists it in `members`. */
+                userIds: string[];
+                /**
+                 * @description Other addresses to email, such as people outside the team. Argos emails each new address once to ask for confirmation, and emails it only once it confirms.
+                 * @default []
+                 */
+                emails: string[];
+                /**
+                 * @description Plain text shown above the build summary, such as what to look at.
+                 * @default
+                 */
+                note: string;
+            };
+        };
+        /** @description A condition on the build, its review, or the test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
+        AutomationConditionOutput: ({
             /** @constant */
             type: "build-branch";
             value: string;
@@ -3780,13 +4770,46 @@ export interface components {
             /** @constant */
             type: "build-type";
             value: ("reference" | "check" | "orphan" | "skipped") | null;
+        } | {
+            /** @constant */
+            type: "review-by";
+            /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+            value: ("person" | "agent" | "argos") | null;
+        } | {
+            /** @constant */
+            type: "review-state";
+            value: ("approved" | "rejected" | "commented") | null;
+        } | {
+            /** @constant */
+            type: "test-name";
+            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+            value: string;
+        } | {
+            /** @constant */
+            type: "build-merge-queue";
+            /** @description Whether the build ran in a merge queue. */
+            value: boolean;
+        } | {
+            /** @constant */
+            type: "build-screenshot-count";
+            /**
+             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+             * @enum {string}
+             */
+            status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
+            /**
+             * @description `gt`: more than `value`. `lt`: fewer than `value`.
+             * @enum {string}
+             */
+            operator: "gt" | "lt";
+            value: number;
         }) | {
             glob: {
                 /** @constant */
                 type: "build-branch";
                 value: string;
             };
-        }) | {
+        } | {
             not: ({
                 /** @constant */
                 type: "build-branch";
@@ -3807,6 +4830,20 @@ export interface components {
                 /** @constant */
                 type: "build-type";
                 value: ("reference" | "check" | "orphan" | "skipped") | null;
+            } | {
+                /** @constant */
+                type: "review-by";
+                /** @description `person`: the reviewer, directly. `agent`: a coding agent, on the reviewer's behalf. `argos`: an automatic approval. */
+                value: ("person" | "agent" | "argos") | null;
+            } | {
+                /** @constant */
+                type: "review-state";
+                value: ("approved" | "rejected" | "commented") | null;
+            } | {
+                /** @constant */
+                type: "test-name";
+                /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                value: string;
             }) | {
                 glob: {
                     /** @constant */
@@ -4852,7 +5889,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The account's project tokens, newest first */
+            /** @description The account's project API keys, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4921,10 +5958,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description A name to recognize the token, e.g. `GitHub Actions`. */
+                    /** @description A name to recognize the API key, e.g. `GitHub Actions`. */
                     name: string;
                     /**
-                     * @description What the token can do. Defaults to every permission.
+                     * @description What the API key can do. Defaults to every permission.
                      * @default [
                      *       "builds:write",
                      *       "deployments:write",
@@ -4934,7 +5971,7 @@ export interface operations {
                      *     ]
                      */
                     permissions?: components["schemas"]["ProjectTokenPermission"][];
-                    /** @description When the token stops working, or `null` for a token that never expires. */
+                    /** @description When the API key stops working, or `null` for an API key that never expires. */
                     expireAt: string | null;
                     /** @description Names of the projects of the account to link. */
                     projects: string[];
@@ -4942,7 +5979,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The created token, with its value */
+            /** @description The created API key, with its value */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -5005,14 +6042,14 @@ export interface operations {
             path: {
                 /** @description Slug of the account. */
                 accountSlug: string;
-                /** @description ID of the token. */
+                /** @description ID of the API key. */
                 tokenId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Token revoked */
+            /** @description API key revoked */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -5149,8 +6186,8 @@ export interface operations {
                 "application/json": {
                     /** @description The endpoint to post events to. It must use HTTPS. */
                     url: string;
-                    /** @description The events to receive. */
-                    events: ("build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
+                    /** @description The events to receive. Empty for a webhook that only automation rules call. */
+                    events: ("activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed")[];
                     /**
                      * @description Names of the projects to receive the events of. Defaults to `null`: every project of the account, including the ones created later.
                      * @default null
@@ -5685,7 +6722,7 @@ export interface operations {
                     /** @description Who can open the media share page. `team` requires an Argos session with access to the owning account; `public` only requires the share URL. Omit it (the usual case) and the media follows its project's visibility: `public` for a public project, `team` for a private one. `team` requires a paid plan. */
                     visibility?: ("team" | "public") | null;
                     /**
-                     * @description Project to upload to, as `owner/project`. Required with a personal access token, and with a project token linked to several projects.
+                     * @description Project to upload to, as `owner/project`. Required with a personal API key, and with a project API key linked to several projects.
                      * @example acme/web
                      */
                     project?: string | null;
@@ -6937,7 +7974,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit the build is running on */
                     commit: components["schemas"]["GitCommitSha"];
@@ -7000,7 +8037,7 @@ export interface operations {
                     screenshotKeys: components["schemas"]["Sha256Hash"][];
                     screenshots?: unknown;
                 } | {
-                    /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit the build is running on */
                     commit: components["schemas"]["GitCommitSha"];
@@ -7163,7 +8200,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commit SHA */
                     commit: components["schemas"]["GitCommitSha"];
@@ -7496,7 +8533,7 @@ export interface operations {
             content: {
                 "application/json": {
                     parallelNonce: string;
-                    /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                 };
             };
@@ -7579,7 +8616,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                     project?: string | null;
                     /** @description The commits to look for an eligible baseline, ordered from the closest to the furthest ancestor. The first commit with an eligible baseline wins. */
                     commits: components["schemas"]["GitCommitSha"][];
@@ -7851,7 +8888,7 @@ export interface operations {
     getAuthProject: {
         parameters: {
             query?: {
-                /** @description Project to act on, as `owner/project`. Required when the project token is linked to several projects, ignored when it is linked to only one. */
+                /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
                 project?: string | null;
             };
             header?: never;
@@ -8001,7 +9038,7 @@ export interface operations {
                 "application/json": {
                     /** @description Name of the project to create. Must be unique within the account (case-insensitive) and cannot be a reserved name. */
                     name: string;
-                    /** @description Slug of the account (personal or team) that will own the project. The personal access token must be scoped to this account and the acting user must be one of its administrators. */
+                    /** @description Slug of the account (personal or team) that will own the project. The personal API key must be scoped to this account and the acting user must be one of its administrators. */
                     accountSlug: string;
                 };
             };
@@ -8304,10 +9341,13 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    events: components["schemas"]["AutomationEvent"][];
-                    /** @default [] */
+                    graph?: components["schemas"]["AutomationGraph"];
+                    /** @description With `actions`, for a rule without branches, instead of `graph`. */
+                    events?: components["schemas"]["AutomationEvent"][];
+                    /** @description Conditions that must all match. None by default. */
                     conditions?: components["schemas"]["AutomationCondition"][];
-                    actions: components["schemas"]["AutomationActionInput"][];
+                    /** @description The actions to run, one after the other. */
+                    actions?: components["schemas"]["AutomationActionInput"][];
                 };
             };
         };
@@ -8454,10 +9494,13 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    events: components["schemas"]["AutomationEvent"][];
-                    /** @default [] */
+                    graph?: components["schemas"]["AutomationGraph"];
+                    /** @description With `actions`, for a rule without branches, instead of `graph`. */
+                    events?: components["schemas"]["AutomationEvent"][];
+                    /** @description Conditions that must all match. None by default. */
                     conditions?: components["schemas"]["AutomationCondition"][];
-                    actions: components["schemas"]["AutomationActionInput"][];
+                    /** @description The actions to run, one after the other. */
+                    actions?: components["schemas"]["AutomationActionInput"][];
                 };
             };
         };
@@ -8470,6 +9513,83 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AutomationRule"];
                 };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description Identifier of the automation rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid parameters */
             400: {
@@ -8532,13 +9652,400 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The deactivated rule */
+            /** @description The paused rule */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    activateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description Identifier of the automation rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resumed rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAutomationRuleRuns: {
+        parameters: {
+            query?: {
+                /** @description Number of items per page (max 100) */
+                perPage?: string;
+                /** @description Page number */
+                page?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description Identifier of the automation rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule's runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pageInfo: components["schemas"]["PageInfo"];
+                        results: components["schemas"]["AutomationRun"][];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAutomationActionTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What automation actions can reach */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationActionTargets"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testAutomationActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    event: components["schemas"]["AutomationEvent"];
+                    /** @description The actions to send, in order. */
+                    actions: components["schemas"]["AutomationActionInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description What the actions were sent about */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationTest"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resendAutomationEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: email
+                     * @description The address to send to.
+                     */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The address, still pending until it confirms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /**
+                         * @description `pending` until the address confirms it wants the emails, through the link Argos sent it. Only a `confirmed` address gets them. A pending address can be sent the link again with `resendAutomationEmailConfirmation`.
+                         * @enum {string}
+                         */
+                        status: "pending" | "confirmed" | "unsubscribed";
+                    };
                 };
             };
             /** @description Invalid parameters */
@@ -8820,7 +10327,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The project's tokens, newest first */
+            /** @description The project's API keys, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8889,10 +10396,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description A name to recognize the token, e.g. `GitHub Actions`. */
+                    /** @description A name to recognize the API key, e.g. `GitHub Actions`. */
                     name: string;
                     /**
-                     * @description What the token can do. Defaults to every permission.
+                     * @description What the API key can do. Defaults to every permission.
                      * @default [
                      *       "builds:write",
                      *       "deployments:write",
@@ -8902,13 +10409,13 @@ export interface operations {
                      *     ]
                      */
                     permissions?: components["schemas"]["ProjectTokenPermission"][];
-                    /** @description When the token stops working, or `null` for a token that never expires. */
+                    /** @description When the API key stops working, or `null` for an API key that never expires. */
                     expireAt: string | null;
                 };
             };
         };
         responses: {
-            /** @description The created token, with its value */
+            /** @description The created API key, with its value */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8971,14 +10478,14 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description ID of the token. */
+                /** @description ID of the API key. */
                 tokenId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Token revoked */
+            /** @description API key revoked */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -9281,7 +10788,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Only return the events of this type. */
-                name?: "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
+                name?: "activity.summarized" | "build.completed" | "build.reviewed" | "deployment.created" | "deployment.ready" | "test.regressed";
                 /** @description The `cursor` of the previous response. Without it, the feed starts now: the response has no events, only the cursor to read the next ones with. */
                 cursor?: string;
                 /** @description Skip the events older than this many milliseconds. Without a cursor, the feed starts that long ago instead of now. */
