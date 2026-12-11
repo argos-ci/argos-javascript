@@ -7,7 +7,8 @@ description: >
   inspect a test's flakiness and its recurring changes, ignore flaky test
   changes, resolve a fixed flaky test and track its regressions, configure a project and its contributors, create, rotate and revoke
   the project tokens CI uses, manage a team's members,
-  invites and email domains, manage automation rules and webhooks, debug and
+  invites and email domains, build, test, pause and debug automation rules,
+  manage webhooks, debug and
   resend webhook deliveries, fetch analytics, upload screenshots, manage CI
   builds, and search the Argos documentation. Use
   whenever running `argos` commands or working with Argos builds, snapshots,
@@ -75,7 +76,8 @@ rejects a PAT, including the one from `argos login`.
 write", covers reviews, comments and media but not administration: `account *`,
 `create-project`, `project update`, `project transfer`, `project contributor
 set|remove`, `project token create|revoke`, `project domain set`,
-`automation create|update|deactivate` and `webhook *` need "Admin" access. An `Insufficient scope` error names the missing
+`automation create|update|pause|resume|delete|test|resend-confirmation` and
+`webhook *` need "Admin" access. An `Insufficient scope` error names the missing
 permission: ask the user to run `argos login` again and choose "Admin", or use
 a PAT.
 
@@ -95,9 +97,9 @@ humans, not CI.
 - **Test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
 - **Project**: `project get` · `project update [--name …] [--summary-check …] [--default-user-level …] [--ignore-changes true|false] [--deployments true|false] …` · `project transfer --to <slug>` · `project contributor list|set|remove` · `project deployments [--environment preview|production] [--status pending|ready|error] [--external true|false] [--branch …] [--commit …]` · `project domain get|set <domain>`
 - **Project tokens**: `project token list` · `project token create --name <name> [--permissions <p…>] [--expire-at <iso> | --expires-in <days>]` · `project token revoke <tokenId>` · `account project-token list|revoke` · `account project-token create --projects <name…> --name <name> […]` (one token for several projects)
-- **Automation**: `automation list [--active true|false]` · `automation get <ruleId>` · `automation create|update [<ruleId>] --definition-file <path>` · `automation deactivate <ruleId>`
+- **Automation** (project admins only; load the **argos-automation** skill to write a rule): `automation list [--active true|false]` (`false`: paused rules) · `automation get|runs <ruleId>` · `automation targets` (the channel, webhook and member ids actions take) · `automation create|update [<ruleId>] --definition-file <path>` (a `graph`, or `events`, `conditions` and `actions`) · `automation test --event <event> --actions-file <path>` (sends for real) · `automation pause|resume|delete <ruleId>` (`deactivate` is an alias of `pause`) · `automation resend-confirmation <email>`
 - **Team**: `account get` · `account update --default-user-level <member|contributor>` · `account member list|set-level|remove` · `account invite list|create|cancel|reset-link` · `account domain list|add|remove` · `account audit-log [--actions <action,…>] [--user <userId>] [--from <date>] [--to <date>]` (who did what in a team, most recent first; team owners only)
-- **Webhooks**: `webhook list` · `webhook get|delete <webhookId>` · `webhook create --url <https-url> --events <event…> [--projects <name…>]` (events: `build.completed`, `build.reviewed`, `deployment.created`, `deployment.ready`, `test.regressed`; every project, including future ones, unless `--projects` is given) · `webhook delivery list <webhookId> [--status pending|success|failed] [--event-id <id>]` · `webhook delivery get|resend <webhookId> <deliveryId>`
+- **Webhooks**: `webhook list` · `webhook get|delete <webhookId>` · `webhook create --url <https-url> --events <event…> [--projects <name…>]` (events: `activity.summarized` (a scheduled automation's summary), `build.completed`, `build.reviewed`, `deployment.created`, `deployment.ready`, `test.regressed`; every project, including future ones, unless `--projects` is given) · `webhook delivery list <webhookId> [--status pending|success|failed] [--event-id <id>]` · `webhook delivery get|resend <webhookId> <deliveryId>`
 - **Account**: `analytics --account <slug> [--from <date>] [--to <date>] [--group-by day|week|month] [--time-zone <iana>] [--project <name>]` · `create-project <name> --account <slug>` · `whoami`
 - **Media**: `media upload <files...> [--branch <b> | --pr <n>] [--state before|after] [--description <text>] [--visibility team|public] [--no-compress]` · `media list [--branch <b>] [--pr <n>] [--stage staged|published] [--search <q>] [--type image|video]` · `media get|delete|versions <mediaId>` · `media update <mediaId> [--name <n>] [--description <text>] [--branch <b>]`
 - **Media comments**: `media comment list <mediaId> [--all]` (open threads by default) · `media comment create <mediaId> --body <md> [--reply-to <id> | <anchor>]` · `media comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <mediaId> <id>` · `media comment react|unreact <mediaId> <id> <emoji>`
@@ -107,6 +109,7 @@ humans, not CI.
 
 List commands (`build list`, `test list`, `change list`, `account member
 list`, `project contributor list`, `project deployments`, `automation list`,
+`automation runs`,
 `account invite list`, `account audit-log`, `webhook delivery list`) follow
 pagination up to `--limit` (default 100).
 

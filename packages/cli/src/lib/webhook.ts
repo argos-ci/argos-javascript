@@ -9,6 +9,7 @@ type WebhookDeliveryStatus =
 // A record rather than an array so the build fails when the API adds an event
 // this list misses: `--events` must never reject an event the API accepts.
 const WEBHOOK_EVENT_SET: Record<WebhookEvent, true> = {
+  "activity.summarized": true,
   "build.completed": true,
   "build.reviewed": true,
   "deployment.created": true,

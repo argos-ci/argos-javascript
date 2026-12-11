@@ -41,6 +41,23 @@ type BuildReviewers = ArgosAPISchema.components["schemas"]["BuildReviewers"];
 type NotificationSubscription =
   ArgosAPISchema.components["schemas"]["NotificationSubscription"];
 type AutomationRule = ArgosAPISchema.components["schemas"]["AutomationRule"];
+type AutomationConditionGroup = AutomationRule["graph"]["trigger"]["when"];
+type AutomationCondition = AutomationConditionGroup["conditions"][number];
+type AutomationSchedule = NonNullable<
+  AutomationRule["graph"]["trigger"]["schedule"]
+>;
+type AutomationStep =
+  ArgosAPISchema.components["schemas"]["AutomationStepOutput"];
+type AutomationAction =
+  ArgosAPISchema.components["schemas"]["AutomationActionInputOutput"];
+type AutomationRun = ArgosAPISchema.components["schemas"]["AutomationRun"];
+type AutomationActionRun =
+  ArgosAPISchema.components["schemas"]["AutomationActionRun"];
+type AutomationActionTargets =
+  ArgosAPISchema.components["schemas"]["AutomationActionTargets"];
+type AutomationTest = ArgosAPISchema.components["schemas"]["AutomationTest"];
+type AutomationEmailAddress =
+  ArgosAPISchema.operations["resendAutomationEmailConfirmation"]["responses"][200]["content"]["application/json"];
 type Webhook = ArgosAPISchema.components["schemas"]["Webhook"];
 type CreatedWebhook = ArgosAPISchema.components["schemas"]["CreatedWebhook"];
 type WebhookDelivery = ArgosAPISchema.components["schemas"]["WebhookDelivery"];
@@ -803,39 +820,154 @@ export function formatSubscription(
     : "Unsubscribed: you will no longer receive notifications.";
 }
 
-/** One line per condition, rendering the `not` and `glob` wrappers inline. */
-function formatConditions(conditions: AutomationRule["conditions"]): string[] {
-  return conditions.map((condition) => {
-    if ("not" in condition) {
-      const inner = condition.not;
-      return "glob" in inner
-        ? `not ${inner.glob.type} matches ${inner.glob.value}`
-        : `not ${inner.type} is ${formatValue(inner.value)}`;
+function formatAutomationState(rule: AutomationRule): string {
+  return rule.active ? "active" : "paused";
+}
+
+/** A condition without its `not` and `glob` wrappers. */
+function formatComparison(
+  condition: Exclude<AutomationCondition, { not: unknown } | { glob: unknown }>,
+  negative: boolean,
+): string {
+  if (condition.type === "build-screenshot-count") {
+    const comparison = condition.operator === "gt" ? "more than" : "fewer than";
+    return `${negative ? "not " : ""}${condition.status} screenshots ${comparison} ${condition.value}`;
+  }
+  const value =
+    typeof condition.value === "boolean"
+      ? String(condition.value)
+      : sanitizeTerminalText(formatValue(condition.value));
+  return `${condition.type} ${negative ? "is not" : "is"} ${value}`;
+}
+
+/**
+ * One condition on a line, its `not` and `glob` wrappers inline. Branch names
+ * and patterns are typed by the rule's author, so they are sanitized.
+ */
+function formatCondition(condition: AutomationCondition): string {
+  const negative = "not" in condition;
+  const inner = "not" in condition ? condition.not : condition;
+  if ("glob" in inner) {
+    return `${inner.glob.type} ${negative ? "does not match" : "matches"} ${sanitizeTerminalText(inner.glob.value)}`;
+  }
+  return formatComparison(inner, negative);
+}
+
+function formatConditionGroup(group: AutomationConditionGroup): string {
+  if (group.conditions.length === 0) {
+    return "none";
+  }
+  return group.conditions
+    .map(formatCondition)
+    .join(group.match === "all" ? " AND " : " OR ");
+}
+
+/** A delay or a timeout in the largest unit that divides it: "2 days", "90 min". */
+export function formatMinutes(minutes: number): string {
+  const plural = (count: number, unit: string) =>
+    `${count} ${unit}${count === 1 ? "" : "s"}`;
+  if (minutes % (24 * 60) === 0) {
+    return plural(minutes / (24 * 60), "day");
+  }
+  if (minutes % 60 === 0) {
+    return plural(minutes / 60, "hour");
+  }
+  return `${minutes} min`;
+}
+
+function formatSchedule(schedule: AutomationSchedule): string {
+  const when = {
+    daily: "every day",
+    weekdays: "every weekday",
+    weekly: `every ${schedule.day}`,
+  }[schedule.frequency];
+  return `${when} at ${schedule.time} (${sanitizeTerminalText(schedule.timeZone)})`;
+}
+
+/** An action and what it reaches, by the ids `automation targets` lists. */
+function formatAction(action: AutomationAction): string {
+  switch (action.type) {
+    case "sendSlackMessage":
+      return `sendSlackMessage to #${sanitizeTerminalText(action.payload.name).replace(/^#/, "")}`;
+    case "sendMsTeamsMessage":
+    case "sendDiscordMessage":
+      return `${action.type} to channel ${action.payload.webhookId}`;
+    case "callWebhook":
+      return `callWebhook to webhook ${action.payload.webhookId}`;
+    case "requestReview":
+      return `requestReview from users ${action.payload.userIds.join(", ")}`;
+    case "sendEmail": {
+      const recipients = [
+        ...(action.payload.userIds.length > 0
+          ? [`users ${action.payload.userIds.join(", ")}`]
+          : []),
+        ...(action.payload.emails ?? []).map(sanitizeTerminalText),
+      ];
+      return `sendEmail to ${recipients.join(", ")}`;
     }
-    if ("glob" in condition) {
-      return `${condition.glob.type} matches ${condition.glob.value}`;
+  }
+}
+
+/** A path of steps under its title, the steps indented one level further. */
+function formatStepsPath(
+  title: string,
+  path: { id: string; steps: AutomationStep[] },
+  depth: number,
+): string[] {
+  const indent = "  ".repeat(depth);
+  return [
+    `${indent}${title} · ${path.id}`,
+    ...(path.steps.length > 0
+      ? formatSteps(path.steps, depth + 1)
+      : [`${indent}  No steps`]),
+  ];
+}
+
+/** A rule's steps as a tree, each with the id its runs report. */
+function formatSteps(steps: AutomationStep[], depth: number): string[] {
+  const indent = "  ".repeat(depth);
+  return steps.flatMap((step) => {
+    switch (step.type) {
+      case "action":
+        return [`${indent}${formatAction(step.action)} · ${step.id}`];
+      case "delay":
+        return [`${indent}Delay ${formatMinutes(step.minutes)} · ${step.id}`];
+      case "branch":
+        return [
+          `${indent}Paths · ${step.id}`,
+          ...step.paths.flatMap((path) =>
+            formatStepsPath(
+              `${sanitizeTerminalText(path.name)}, when ${formatConditionGroup(path.when)}`,
+              path,
+              depth + 1,
+            ),
+          ),
+          ...formatStepsPath("Otherwise", step.otherwise, depth + 1),
+        ];
+      case "waitForReview":
+        return [
+          `${indent}Wait for review, up to ${formatMinutes(step.timeoutMinutes)} · ${step.id}`,
+          ...formatStepsPath("Approved", step.approved, depth + 1),
+          ...formatStepsPath("Rejected", step.rejected, depth + 1),
+          ...formatStepsPath("Timed out", step.timedOut, depth + 1),
+        ];
     }
-    return `${condition.type} is ${formatValue(condition.value)}`;
   });
 }
 
 export function formatAutomationRule(rule: AutomationRule): string {
-  const lines = [
-    `Rule ${rule.name} [${rule.active ? "active" : "inactive"}]`,
+  const { trigger, steps } = rule.graph;
+  return [
+    `Rule ${sanitizeTerminalText(rule.name)} [${formatAutomationState(rule)}]`,
     `ID: ${rule.id}`,
-    `Events: ${rule.events.join(", ")}`,
-  ];
-  const conditions = formatConditions(rule.conditions);
-  lines.push(
-    conditions.length > 0
-      ? `Conditions: ${conditions.join(" AND ")}`
-      : "Conditions: none",
-  );
-  lines.push(
-    `Actions: ${rule.actions.map((action) => action.action).join(", ")}`,
-  );
-  lines.push(`Updated: ${rule.updatedAt}`);
-  return lines.join("\n");
+    trigger.schedule
+      ? `Trigger: schedule, ${formatSchedule(trigger.schedule)}`
+      : `Trigger: ${trigger.events.join(", ")}`,
+    `Conditions: ${formatConditionGroup(trigger.when)}`,
+    "Steps:",
+    ...(steps.length > 0 ? formatSteps(steps, 1) : ["  No steps"]),
+    `Updated: ${rule.updatedAt}`,
+  ].join("\n");
 }
 
 export function formatAutomationRules(rules: AutomationRule[]): string {
@@ -846,7 +978,7 @@ export function formatAutomationRules(rules: AutomationRule[]): string {
     `Automation rules (${rules.length})`,
     "",
     ...rules.flatMap((rule) => [
-      `${rule.name} [${rule.active ? "active" : "inactive"}]`,
+      `${sanitizeTerminalText(rule.name)} [${formatAutomationState(rule)}]`,
       `  ID: ${rule.id}`,
       `  Events: ${rule.events.join(", ")}`,
       `  Actions: ${rule.actions.map((action) => action.action).join(", ")}`,
@@ -855,6 +987,124 @@ export function formatAutomationRules(rules: AutomationRule[]): string {
   ]
     .slice(0, -1)
     .join("\n");
+}
+
+export function formatDeletedAutomationRule({
+  ruleId,
+}: {
+  ruleId: string;
+}): string {
+  return `Deleted automation rule ${ruleId}.`;
+}
+
+/** The action runs of a run, one per line, with why one failed. */
+function formatActionRun(actionRun: AutomationActionRun): string {
+  const step = actionRun.stepId ? ` · ${actionRun.stepId}` : "";
+  const failure = actionRun.failureReason
+    ? `: ${sanitizeTerminalText(actionRun.failureReason)}`
+    : "";
+  return `${actionRun.action} [${actionRun.status}]${step}${failure}`;
+}
+
+export function formatAutomationRuns(runs: AutomationRun[]): string {
+  if (runs.length === 0) {
+    return "No runs found.";
+  }
+  return [
+    `Runs (${runs.length})`,
+    "",
+    ...runs.flatMap((run) => [
+      `${run.id} [${run.status}] ${run.event}${run.buildNumber === null ? "" : ` · build ${run.buildNumber}`}`,
+      ...(run.visitedNodeIds && run.visitedNodeIds.length > 0
+        ? [`  Path: ${run.visitedNodeIds.join(" > ")}`]
+        : []),
+      ...(run.status === "waiting" && run.waitStepId
+        ? [
+            `  Waiting at: ${run.waitStepId} until ${formatValue(run.waitUntil)}`,
+          ]
+        : []),
+      ...(run.cancelReason
+        ? [
+            `  Cancelled: ${run.cancelReason}${run.waitStepId ? ` at ${run.waitStepId}` : ""}`,
+          ]
+        : []),
+      ...run.actionRuns.map((actionRun) => `  ${formatActionRun(actionRun)}`),
+      `  Created: ${run.createdAt}`,
+      "",
+    ]),
+  ]
+    .slice(0, -1)
+    .join("\n");
+}
+
+/** A titled list of targets, or the title alone with "none". */
+function formatTargetList(title: string, lines: string[]): string[] {
+  return lines.length > 0
+    ? [`${title} (${lines.length})`, ...lines.map((line) => `  ${line}`)]
+    : [`${title}: none`];
+}
+
+function formatSlackTarget(slack: AutomationActionTargets["slack"]): string {
+  if (!slack) {
+    return "Slack: not connected. Connect it in team settings.";
+  }
+  const workspace = sanitizeTerminalText(slack.workspace);
+  return slack.upToDate
+    ? `Slack: ${workspace}`
+    : `Slack: ${workspace}, missing permissions. Connect it again in team settings.`;
+}
+
+/**
+ * What a project's automation actions can reach. Channel and webhook names are
+ * typed by the team, so they are sanitized.
+ */
+export function formatAutomationActionTargets(
+  targets: AutomationActionTargets,
+): string {
+  const channel = ({ id, name }: { id: string; name: string }) =>
+    `${sanitizeTerminalText(name)} · ${id}`;
+  return [
+    formatSlackTarget(targets.slack),
+    ...formatTargetList(
+      "Microsoft Teams channels",
+      targets.msTeamsChannels.map(channel),
+    ),
+    ...formatTargetList(
+      "Discord channels",
+      targets.discordChannels.map(channel),
+    ),
+    ...(targets.webhooks
+      ? formatTargetList(
+          "Webhooks",
+          targets.webhooks.map(
+            (webhook) => `${sanitizeTerminalText(webhook.url)} · ${webhook.id}`,
+          ),
+        )
+      : ["Webhooks: only the team's administrators can see them"]),
+    ...formatTargetList(
+      "Members",
+      targets.members.map((user) => `${formatUser(user)} · ${user.id}`),
+    ),
+    ...formatTargetList(
+      "Email addresses",
+      targets.emailAddresses.map(
+        (address) =>
+          `${sanitizeTerminalText(address.email)} [${address.status}]`,
+      ),
+    ),
+  ].join("\n");
+}
+
+export function formatAutomationTest(test: AutomationTest): string {
+  return test.buildNumber === null
+    ? `Test sent for ${test.event}, with the project's recent activity.`
+    : `Test sent for ${test.event}, about build ${test.buildNumber}.`;
+}
+
+export function formatAutomationEmailAddress(
+  address: AutomationEmailAddress,
+): string {
+  return `Confirmation email sent to ${sanitizeTerminalText(address.email)} [${address.status}]. Argos emails it once it confirms.`;
 }
 
 function formatWebhookProjects(projects: Webhook["projects"]): string {
