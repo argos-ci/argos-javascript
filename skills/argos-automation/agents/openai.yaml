@@ -1,0 +1,4 @@
+interface:
+  display_name: "Argos Automations"
+  short_description: "Build and test Argos automation rules"
+  default_prompt: "Use $argos-automation to build or change an Argos automation rule for this project."

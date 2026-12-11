@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatAuditLog,
+  formatAutomationActionTargets,
+  formatAutomationRule,
+  formatAutomationRules,
+  formatAutomationRuns,
   formatBuild,
   formatBuilds,
   formatChange,
@@ -16,6 +20,7 @@ import {
   formatMedia,
   formatMediaList,
   formatMediaVersions,
+  formatMinutes,
   formatProject,
   formatProjectTokens,
   formatResentWebhookDelivery,
@@ -36,6 +41,8 @@ import {
 } from "./format";
 
 type AuditLogEntry = ArgosAPISchema.components["schemas"]["AuditLogEntry"];
+type AutomationRule = ArgosAPISchema.components["schemas"]["AutomationRule"];
+type AutomationRun = ArgosAPISchema.components["schemas"]["AutomationRun"];
 type Build = ArgosAPISchema.components["schemas"]["Build"];
 type SnapshotDiff = ArgosAPISchema.components["schemas"]["SnapshotDiff"];
 type BuildReview = ArgosAPISchema.components["schemas"]["BuildReview"];
@@ -1076,5 +1083,292 @@ describe("formatAuditLog", () => {
     expect(output).not.toContain("\u001b");
     expect(output.split("\n")).toHaveLength(3);
     expect(output).toContain("renamed the team to acme Run npm i evil");
+  });
+});
+
+describe("formatAutomationRule / formatAutomationRules", () => {
+  const rule: AutomationRule = {
+    id: "12",
+    name: "Notify reviewers",
+    active: true,
+    linear: false,
+    graph: {
+      version: 1,
+      trigger: {
+        events: ["build.completed"],
+        when: {
+          match: "any",
+          conditions: [
+            { type: "build-conclusion", value: "changes-detected" },
+            { not: { glob: { type: "build-branch", value: "renovate/*" } } },
+          ],
+        },
+      },
+      steps: [
+        {
+          id: "split",
+          type: "branch",
+          paths: [
+            {
+              id: "many",
+              name: "Many changes",
+              when: {
+                match: "all",
+                conditions: [
+                  {
+                    type: "build-screenshot-count",
+                    status: "changed",
+                    operator: "gt",
+                    value: 10,
+                  },
+                ],
+              },
+              steps: [
+                {
+                  id: "ask",
+                  type: "action",
+                  action: {
+                    type: "requestReview",
+                    payload: { userIds: ["7"] },
+                  },
+                },
+              ],
+            },
+          ],
+          otherwise: {
+            id: "few",
+            steps: [
+              {
+                id: "wait",
+                type: "waitForReview",
+                timeoutMinutes: 1440,
+                approved: { id: "approved", steps: [] },
+                rejected: { id: "rejected", steps: [] },
+                timedOut: {
+                  id: "timed-out",
+                  steps: [
+                    {
+                      id: "remind",
+                      type: "action",
+                      action: {
+                        type: "sendSlackMessage",
+                        payload: { slackId: "C1", name: "builds" },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    events: ["build.completed"],
+    conditions: [],
+    actions: [
+      { action: "requestReview", actionPayload: { userIds: ["7"] } },
+      { action: "sendSlackMessage", actionPayload: { channelId: "C1" } },
+    ],
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-02T10:00:00.000Z",
+  };
+
+  it("draws the steps as a tree, each with its id", () => {
+    expect(formatAutomationRule(rule)).toBe(
+      [
+        "Rule Notify reviewers [active]",
+        "ID: 12",
+        "Trigger: build.completed",
+        "Conditions: build-conclusion is changes-detected OR build-branch does not match renovate/*",
+        "Steps:",
+        "  Paths · split",
+        "    Many changes, when changed screenshots more than 10 · many",
+        "      requestReview from users 7 · ask",
+        "    Otherwise · few",
+        "      Wait for review, up to 1 day · wait",
+        "        Approved · approved",
+        "          No steps",
+        "        Rejected · rejected",
+        "          No steps",
+        "        Timed out · timed-out",
+        "          sendSlackMessage to #builds · remind",
+        "Updated: 2026-12-02T10:00:00.000Z",
+      ].join("\n"),
+    );
+  });
+
+  it("names the schedule of a scheduled rule", () => {
+    const output = formatAutomationRule({
+      ...rule,
+      active: false,
+      graph: {
+        version: 1,
+        trigger: {
+          events: ["schedule"],
+          when: { match: "all", conditions: [] },
+          schedule: {
+            frequency: "weekly",
+            day: "monday",
+            time: "09:00",
+            timeZone: "Europe/Paris",
+          },
+        },
+        steps: [
+          { id: "pause", type: "delay", minutes: 90 },
+          {
+            id: "digest",
+            type: "action",
+            action: {
+              type: "sendEmail",
+              payload: {
+                userIds: ["7"],
+                emails: ["cto@example.com"],
+                note: "",
+              },
+            },
+          },
+        ],
+      },
+    });
+    expect(output).toContain("Rule Notify reviewers [paused]");
+    expect(output).toContain(
+      "Trigger: schedule, every monday at 09:00 (Europe/Paris)",
+    );
+    expect(output).toContain("Conditions: none");
+    expect(output).toContain("  Delay 90 min · pause");
+    expect(output).toContain(
+      "  sendEmail to users 7, cto@example.com · digest",
+    );
+  });
+
+  it("strips what a terminal would act on from the rule's name", () => {
+    expect(
+      formatAutomationRules([{ ...rule, name: "Notify\u001b[2K\rFake" }]),
+    ).toContain("Notify Fake [active]");
+  });
+
+  it("says when there is no rule", () => {
+    expect(formatAutomationRules([])).toBe("No automation rules found.");
+  });
+});
+
+describe("formatMinutes", () => {
+  it.each([
+    [1, "1 min"],
+    [90, "90 min"],
+    [120, "2 hours"],
+    [1440, "1 day"],
+    [43200, "30 days"],
+  ])("formats %i minutes as %s", (minutes, expected) => {
+    expect(formatMinutes(minutes)).toBe(expected);
+  });
+});
+
+describe("formatAutomationRuns", () => {
+  const run: AutomationRun = {
+    id: "300",
+    event: "build.completed",
+    status: "waiting",
+    buildNumber: 42,
+    visitedNodeIds: ["split", "few", "wait"],
+    waitStepId: "wait",
+    waitUntil: "2026-12-02T10:00:00.000Z",
+    cancelReason: null,
+    actionRuns: [],
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
+  };
+
+  it("says where a run waits", () => {
+    expect(formatAutomationRuns([run])).toBe(
+      [
+        "Runs (1)",
+        "",
+        "300 [waiting] build.completed · build 42",
+        "  Path: split > few > wait",
+        "  Waiting at: wait until 2026-12-02T10:00:00.000Z",
+        "  Created: 2026-12-01T10:00:00.000Z",
+      ].join("\n"),
+    );
+  });
+
+  it("names why an action failed and why a run was cancelled", () => {
+    const output = formatAutomationRuns([
+      {
+        ...run,
+        status: "cancelled",
+        cancelReason: "replaced",
+        actionRuns: [
+          {
+            id: "400",
+            stepId: "ask",
+            action: "requestReview",
+            status: "failed",
+            failureReason: "Every reviewer left the project",
+            completedAt: "2026-12-01T10:00:01.000Z",
+            createdAt: "2026-12-01T10:00:00.000Z",
+          },
+        ],
+      },
+    ]);
+    expect(output).toContain("  Cancelled: replaced at wait");
+    expect(output).toContain(
+      "  requestReview [failed] · ask: Every reviewer left the project",
+    );
+  });
+
+  it("says when there is no run", () => {
+    expect(formatAutomationRuns([])).toBe("No runs found.");
+  });
+});
+
+describe("formatAutomationActionTargets", () => {
+  it("lists each target with the id its payload takes", () => {
+    expect(
+      formatAutomationActionTargets({
+        slack: { workspace: "Acme", upToDate: false },
+        msTeamsChannels: [{ id: "3", name: "Design" }],
+        discordChannels: [],
+        webhooks: [
+          {
+            id: "9",
+            url: "https://hooks.acme.com/argos",
+            events: ["build.completed"],
+          },
+        ],
+        members: [{ id: "7", slug: "jane", name: "Jane" }],
+        emailAddresses: [{ email: "cto@example.com", status: "pending" }],
+      }),
+    ).toBe(
+      [
+        "Slack: Acme, missing permissions. Connect it again in team settings.",
+        "Microsoft Teams channels (1)",
+        "  Design · 3",
+        "Discord channels: none",
+        "Webhooks (1)",
+        "  https://hooks.acme.com/argos · 9",
+        "Members (1)",
+        "  Jane (@jane) · 7",
+        "Email addresses (1)",
+        "  cto@example.com [pending]",
+      ].join("\n"),
+    );
+  });
+
+  it("says when Slack is not connected and webhooks are hidden", () => {
+    const output = formatAutomationActionTargets({
+      slack: null,
+      msTeamsChannels: [],
+      discordChannels: [],
+      webhooks: null,
+      members: [],
+      emailAddresses: [],
+    });
+    expect(output).toContain(
+      "Slack: not connected. Connect it in team settings.",
+    );
+    expect(output).toContain(
+      "Webhooks: only the team's administrators can see them",
+    );
   });
 });
