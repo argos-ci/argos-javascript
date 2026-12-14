@@ -1,4 +1,4 @@
-import type { UploadParameters } from "@argos-ci/core";
+import type { TestReportOption, UploadParameters } from "@argos-ci/core";
 import type { ArgosScreenshotOptions as PlaywrightScreenshotOptions } from "@argos-ci/playwright";
 import type {
   ViewportOption,
@@ -23,7 +23,7 @@ export interface ArgosReporterConfig extends UploadParameters {
    * Can also be turned off with `ARGOS_TEST_REPORT=false`.
    * @default true
    */
-  testReport?: boolean | { name?: string };
+  testReport?: TestReportOption;
 }
 
 /**

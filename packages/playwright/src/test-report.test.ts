@@ -63,6 +63,7 @@ function createReport(tests: TestCase[]) {
       startTime: new Date("2026-12-14T10:00:00.000Z"),
       duration: 60_000,
     } as FullResult,
+    root: __dirname,
   });
 }
 
@@ -79,7 +80,7 @@ describe("createPlaywrightTestReport", () => {
       expect.objectContaining({
         name: "logs in",
         suite: ["Login"],
-        filePath: "packages/playwright/src/login.spec.ts",
+        filePath: "login.spec.ts",
         status: "passed",
         duration: 1200,
         retries: 1,
@@ -157,7 +158,7 @@ describe("createPlaywrightTestReport", () => {
       argos: {
         files: [
           {
-            filePath: "packages/playwright/src/login.spec.ts",
+            filePath: "login.spec.ts",
             variant: "chromium",
             duration: 300,
             setupDuration: 580,

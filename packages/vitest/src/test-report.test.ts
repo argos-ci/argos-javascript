@@ -72,6 +72,7 @@ function createReport(tests: TestCase[]) {
     version: "5.1.2",
     start: 1_000,
     stop: 5_000,
+    root: __dirname,
   });
 }
 
@@ -91,7 +92,7 @@ describe("createVitestTestReport", () => {
       expect.objectContaining({
         name: "divides",
         suite: ["numbers", "math"],
-        filePath: "packages/vitest/src/math.test.ts",
+        filePath: "math.test.ts",
         status: "passed",
         duration: 12,
         retries: 1,
@@ -166,7 +167,7 @@ describe("createVitestTestReport", () => {
       argos: {
         files: [
           {
-            filePath: "packages/vitest/src/math.test.ts",
+            filePath: "math.test.ts",
             variant: null,
             duration: 200,
             setupDuration: 95,
