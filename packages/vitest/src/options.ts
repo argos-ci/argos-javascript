@@ -15,6 +15,15 @@ export interface ArgosReporterConfig extends UploadParameters {
    * @default false
    */
   ignoreUploadFailures?: boolean;
+
+  /**
+   * Upload a test report from CI: how long each test took and whether it
+   * passed. Set `false` to turn it off, or name the suite when one CI run has
+   * several Vitest suites. A failed upload never fails the run.
+   * Can also be turned off with `ARGOS_TEST_REPORT=false`.
+   * @default true
+   */
+  testReport?: boolean | { name?: string };
 }
 
 /**
