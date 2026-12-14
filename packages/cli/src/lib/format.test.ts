@@ -1241,6 +1241,19 @@ describe("formatAutomationRule / formatAutomationRules", () => {
     );
   });
 
+  it("lists each rule's trigger and the actions on every path", () => {
+    expect(formatAutomationRules([rule])).toBe(
+      [
+        "Automation rules (1)",
+        "",
+        "Notify reviewers [active]",
+        "  ID: 12",
+        "  Trigger: build.completed",
+        "  Actions: requestReview, sendSlackMessage",
+      ].join("\n"),
+    );
+  });
+
   it("strips what a terminal would act on from the rule's name", () => {
     expect(
       formatAutomationRules([{ ...rule, name: "Notify\u001b[2K\rFake" }]),

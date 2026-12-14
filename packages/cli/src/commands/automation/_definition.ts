@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import type { ArgosAPISchema } from "@argos-ci/api-client";
 import { fail } from "../../lib/cli-error";
+import { readJsonInlineOrFile } from "../../lib/inline-or-file";
 
 export type AutomationRuleDefinition = NonNullable<
   ArgosAPISchema.operations["createAutomationRule"]["requestBody"]
@@ -23,53 +23,6 @@ export type ActionsOptions = {
 };
 
 /**
- * Parse the JSON given inline (`--<flag>`) or in a file (`--<flag>-file`),
- * which are mutually exclusive, one of them required.
- */
-async function resolveJsonOption(input: {
-  inline: string | undefined;
-  file: string | undefined;
-  flag: string;
-  /** The value, as an error names it: "rule definition". */
-  label: string;
-  /** What to say when neither option is given. */
-  missing: string;
-}): Promise<unknown> {
-  const { inline, file, flag, label, missing } = input;
-
-  if (inline !== undefined && file !== undefined) {
-    fail(`Use either --${flag} or --${flag}-file, not both.`);
-  }
-
-  let raw: string;
-  if (inline !== undefined) {
-    raw = inline;
-  } else if (file !== undefined) {
-    try {
-      raw = await readFile(file, "utf8");
-    } catch (error) {
-      fail(
-        `Failed to read --${flag}-file "${file}": ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
-  } else {
-    fail(`${missing} Use --${flag} <json> or --${flag}-file <path>.`);
-  }
-
-  try {
-    return JSON.parse(raw);
-  } catch (error) {
-    fail(
-      `Invalid ${label} JSON: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-  }
-}
-
-/**
  * Resolve an automation rule definition from `--definition` (inline JSON) or
  * `--definition-file` (path).
  *
@@ -79,12 +32,11 @@ async function resolveJsonOption(input: {
 export async function resolveDefinition(
   options: DefinitionOptions,
 ): Promise<AutomationRuleDefinition> {
-  return (await resolveJsonOption({
+  return (await readJsonInlineOrFile({
+    flag: "definition",
     inline: options.definition,
     file: options.definitionFile,
-    flag: "definition",
     label: "rule definition",
-    missing: "A rule definition is required.",
   })) as AutomationRuleDefinition;
 }
 
@@ -95,12 +47,11 @@ export async function resolveDefinition(
 export async function resolveActions(
   options: ActionsOptions,
 ): Promise<AutomationActions> {
-  const actions = await resolveJsonOption({
+  const actions = await readJsonInlineOrFile({
+    flag: "actions",
     inline: options.actions,
     file: options.actionsFile,
-    flag: "actions",
     label: "actions",
-    missing: "Actions are required.",
   });
   if (!Array.isArray(actions)) {
     fail(
