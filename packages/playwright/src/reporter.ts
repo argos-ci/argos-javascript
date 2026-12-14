@@ -2,11 +2,12 @@ import type {
   FullConfig,
   FullResult,
   Reporter,
+  Suite,
   TestCase,
   TestResult,
 } from "@playwright/test/reporter";
 import chalk from "chalk";
-import { readConfig, upload } from "@argos-ci/core";
+import { readConfig, upload, uploadTestReport } from "@argos-ci/core";
 import type { UploadParameters } from "@argos-ci/core";
 import { copyFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -18,6 +19,7 @@ import {
   getAttachmentFilename,
 } from "./attachment";
 import { getMetadataFromTestCase } from "./metadata";
+import { createPlaywrightTestReport } from "./test-report";
 import { debug } from "./debug";
 import { createDirectory, createTemporaryDirectory } from "@argos-ci/util";
 import {
@@ -65,6 +67,15 @@ export type ArgosReporterOptions<T extends string[] = string[]> = Omit<
    * Can be a string or a function that receives the test case and returns the build name.
    */
   buildName?: string | DynamicBuildName<T> | null;
+
+  /**
+   * Upload a test report from CI: how long each test took and whether it
+   * passed. Set `false` to turn it off, or name the suite when one CI run has
+   * several Playwright suites. A failed upload never fails the run.
+   * Can also be turned off with `ARGOS_TEST_REPORT=false`.
+   * @default true
+   */
+  testReport?: boolean | { name?: string };
 };
 
 /**
@@ -152,6 +163,7 @@ class ArgosReporter implements Reporter {
   uploadDirectoryPromises: Map<string, Promise<string>>;
   config: ArgosReporterOptions;
   playwrightConfig!: FullConfig;
+  rootSuite!: Suite;
   uploadToArgos: boolean;
 
   constructor(config: ArgosReporterOptions) {
@@ -201,9 +213,10 @@ class ArgosReporter implements Reporter {
     return this.rootUploadDirectoryPromise;
   }
 
-  onBegin(config: FullConfig) {
+  onBegin(config: FullConfig, suite: Suite) {
     debug("ArgosReporter:onBegin");
     this.playwrightConfig = config;
+    this.rootSuite = suite;
     checkLaunchOptions(config);
   }
 
@@ -251,6 +264,42 @@ class ArgosReporter implements Reporter {
     );
   }
 
+  /**
+   * Upload the test report of the run. It is a side channel: a failure is
+   * reported, never turned into a failed run.
+   */
+  async uploadTestReport(result: FullResult) {
+    const { testReport = true } = this.config;
+    if (testReport === false) {
+      return;
+    }
+    try {
+      const { shard } = this.playwrightConfig;
+      const uploaded = await uploadTestReport({
+        report: createPlaywrightTestReport({
+          config: this.playwrightConfig,
+          suite: this.rootSuite,
+          result,
+        }),
+        framework: "playwright",
+        name: typeof testReport === "object" ? testReport.name : undefined,
+        shard: shard ? { index: shard.current, total: shard.total } : null,
+        apiBaseUrl: this.config.apiBaseUrl,
+        token: this.config.token,
+        project: this.config.project,
+      });
+      if (uploaded) {
+        debug(`Test report uploaded: ${uploaded.id}`);
+      }
+    } catch (error) {
+      console.warn(
+        chalk.yellow(
+          `⚠️  Argos could not upload the test report: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
+    }
+  }
+
   async onEnd(result: FullResult) {
     debug("ArgosReporter:onEnd");
     const rootUploadDir = await this.getRootUploadDirectory();
@@ -260,6 +309,15 @@ class ArgosReporter implements Reporter {
       return;
     }
 
+    const testReportUpload = this.uploadTestReport(result);
+    try {
+      return await this.uploadBuild(result, rootUploadDir);
+    } finally {
+      await testReportUpload;
+    }
+  }
+
+  async uploadBuild(result: FullResult, rootUploadDir: string) {
     debug("Getting parallel from config");
     const parallel = await getParallelFromConfig(this.playwrightConfig);
     if (parallel) {

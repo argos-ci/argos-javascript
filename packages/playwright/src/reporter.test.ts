@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { devices } from "@playwright/test";
-import type { FullConfig, FullProject } from "@playwright/test/reporter";
+import type { FullConfig, FullProject, Suite } from "@playwright/test/reporter";
 import ArgosReporter from "./reporter";
 
 /**
@@ -8,7 +8,7 @@ import ArgosReporter from "./reporter";
  */
 function begin(project: Pick<FullProject, "name" | "use">) {
   const config = { projects: [project] } as FullConfig;
-  new ArgosReporter({}).onBegin(config);
+  new ArgosReporter({}).onBegin(config, {} as Suite);
 }
 
 describe("ArgosReporter", () => {
