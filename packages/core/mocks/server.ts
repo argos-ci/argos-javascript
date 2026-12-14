@@ -4,6 +4,7 @@ import { createBuild } from "./handlers/createBuild";
 import { createMedia, finalizeMedia } from "./handlers/createMedia";
 import { finalizeBuilds } from "./handlers/finalizeBuilds";
 import { getProject } from "./handlers/getProject";
+import { createTestReport, finalizeTestReport } from "./handlers/testReports";
 import { updateBuild } from "./handlers/updateBuild";
 import { uploadScreenshot } from "./handlers/uploadScreenshot";
 
@@ -15,6 +16,8 @@ export const server = setupServer(
   getProject,
   createMedia,
   finalizeMedia,
+  createTestReport,
+  finalizeTestReport,
 );
 
 export const setupMockServer = () => {
