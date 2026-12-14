@@ -1,8 +1,14 @@
-import { readConfig, upload, type UploadParameters } from "@argos-ci/core";
+import {
+  readConfig,
+  upload,
+  uploadTestReport,
+  type UploadParameters,
+} from "@argos-ci/core";
 // `Reporter` also lives in `vitest/reporters`, but that entry point is gone in
 // Vitest 5; `vitest/node` re-exports it in both 4 and 5.
-import type { Reporter, Vitest } from "vitest/node";
+import type { Reporter, TestModule, Vitest } from "vitest/node";
 import type { ArgosReporterConfig } from "./options";
+import { createVitestTestReport } from "./test-report";
 
 export type { ArgosReporterConfig };
 
@@ -42,6 +48,7 @@ async function getParallelFromConfig(config: {
 export class ArgosReporter implements Reporter {
   vitest!: Vitest;
   config: ArgosReporterConfig;
+  startTime = Date.now();
 
   constructor(config: ArgosReporterConfig) {
     this.config = config;
@@ -51,17 +58,69 @@ export class ArgosReporter implements Reporter {
     this.vitest = vitest;
   }
 
+  onTestRunStart(): void {
+    this.startTime = Date.now();
+  }
+
   // Compatibility for Vitest v3
   async onFinished() {
     await this.onTestRunEnd();
   }
 
-  // Only on Vitest v4
-  async onTestRunEnd() {
+  /**
+   * Upload the test report of the run. It is a side channel: a failure is
+   * reported, never turned into a failed run.
+   */
+  async uploadTestReport(modules: ReadonlyArray<TestModule>) {
+    const { testReport = true } = this.config;
+    if (testReport === false) {
+      return;
+    }
+    try {
+      const { shard } = this.vitest.config;
+      await uploadTestReport({
+        report: createVitestTestReport({
+          modules,
+          version: this.vitest.version,
+          start: this.startTime,
+          stop: Date.now(),
+        }),
+        framework: "vitest",
+        name: typeof testReport === "object" ? testReport.name : undefined,
+        shard: shard ? { index: shard.index, total: shard.count } : null,
+        apiBaseUrl: this.config.apiBaseUrl,
+        token: this.config.token,
+        project: this.config.project,
+      });
+    } catch (error) {
+      console.warn(
+        `⚠️ Argos could not upload the test report: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  // Only on Vitest v4: v3 calls it from `onFinished`, without the modules, so
+  // it uploads no test report.
+  async onTestRunEnd(modules?: ReadonlyArray<TestModule>) {
     if (this.vitest.config.watch) {
       return;
     }
-    const { ignoreUploadFailures, ...uploadParameters } = this.config;
+    const testReportUpload = modules
+      ? this.uploadTestReport(modules)
+      : Promise.resolve();
+    try {
+      await this.uploadBuild();
+    } finally {
+      await testReportUpload;
+    }
+  }
+
+  async uploadBuild() {
+    const {
+      ignoreUploadFailures,
+      testReport: _testReport,
+      ...uploadParameters
+    } = this.config;
     try {
       // Auto-detect `vitest --shard=<index>/<count>` and map it to Argos parallel
       // options, so users only need `ARGOS_PARALLEL_NONCE`.

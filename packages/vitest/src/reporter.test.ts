@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Vitest } from "vitest/node";
+import type * as ArgosCore from "@argos-ci/core";
 
-const { upload, readConfig } = vi.hoisted(() => ({
+const { upload, readConfig, uploadTestReport } = vi.hoisted(() => ({
   upload: vi.fn(),
   readConfig: vi.fn(),
+  uploadTestReport: vi.fn(),
 }));
-vi.mock("@argos-ci/core", () => ({ upload, readConfig }));
+// The report itself is built with the real helpers.
+vi.mock("@argos-ci/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof ArgosCore>()),
+  upload,
+  readConfig,
+  uploadTestReport,
+}));
 
 import { ArgosReporter } from "./reporter";
 
@@ -43,6 +51,8 @@ describe("ArgosReporter", () => {
     upload.mockResolvedValue({
       build: { url: "https://argos-ci.com/build/1" },
     });
+    uploadTestReport.mockReset();
+    uploadTestReport.mockResolvedValue(null);
     readConfig.mockReset();
     readConfig.mockResolvedValue(argosConfig());
     log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -226,5 +236,56 @@ describe("ArgosReporter", () => {
         parallel: { total: 2, nonce: "explicit", index: 1 },
       }),
     );
+  });
+
+  describe("test report", () => {
+    it("uploads the report of the modules Vitest passes, with its shard", async () => {
+      readConfig.mockResolvedValue(argosConfig({ parallelNonce: "nonce-1" }));
+      const reporter = new ArgosReporter({ buildName: "test" });
+      reporter.onInit(createVitest({ shard: { index: 2, count: 3 } }));
+      await reporter.onTestRunEnd([]);
+      expect(uploadTestReport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          framework: "vitest",
+          name: undefined,
+          shard: { index: 2, total: 3 },
+          report: expect.objectContaining({ reportFormat: "CTRF" }),
+        }),
+      );
+    });
+
+    it("names the suite", async () => {
+      const reporter = new ArgosReporter({ testReport: { name: "unit" } });
+      reporter.onInit(createVitest({}));
+      await reporter.onTestRunEnd([]);
+      expect(uploadTestReport).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "unit", shard: null }),
+      );
+    });
+
+    it("uploads none when turned off", async () => {
+      const reporter = new ArgosReporter({ testReport: false });
+      reporter.onInit(createVitest({}));
+      await reporter.onTestRunEnd([]);
+      expect(uploadTestReport).not.toHaveBeenCalled();
+    });
+
+    it("uploads none on Vitest 3, which passes no modules", async () => {
+      const reporter = new ArgosReporter({});
+      reporter.onInit(createVitest({}));
+      await reporter.onFinished();
+      expect(uploadTestReport).not.toHaveBeenCalled();
+    });
+
+    it("warns when the upload fails, without failing the run", async () => {
+      uploadTestReport.mockRejectedValue(new Error("Argos is down"));
+      const reporter = new ArgosReporter({});
+      reporter.onInit(createVitest({}));
+      await reporter.onTestRunEnd([]);
+      expect(warn).toHaveBeenCalledWith(
+        "⚠️ Argos could not upload the test report: Argos is down",
+      );
+      expect(process.exitCode).toBeUndefined();
+    });
   });
 });
