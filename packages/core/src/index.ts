@@ -15,3 +15,4 @@ export {
   type DiffDetector,
   type DiffPreset,
 } from "@argos-ci/util";
+export * from "./test-report";
