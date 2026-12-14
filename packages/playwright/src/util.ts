@@ -500,6 +500,7 @@ export async function getPathAndMetadata(args: {
   const [
     colorScheme,
     mediaType,
+    locale,
     libMetadata,
     testMetadata,
     viewportSize,
@@ -510,6 +511,9 @@ export async function getPathAndMetadata(args: {
     ),
     handler.evaluate(() =>
       ((window as any).__ARGOS__ as ArgosGlobal).getMediaType(),
+    ),
+    handler.evaluate(() =>
+      ((window as any).__ARGOS__ as ArgosGlobal).getLocale(),
     ),
     getLibraryMetadata(),
     getTestMetadata(testInfo),
@@ -524,6 +528,7 @@ export async function getPathAndMetadata(args: {
     url,
     colorScheme,
     mediaType,
+    locale,
     test: testMetadata,
     story: overrides?.story,
     browser,

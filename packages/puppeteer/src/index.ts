@@ -157,6 +157,13 @@ export type ArgosScreenshotOptions = Omit<
   tag?: string | string[];
 
   /**
+   * Language of the page, as a BCP 47 language tag (`"en"`, `"fr-CH"`).
+   * Argos lets you filter screenshots by language.
+   * @default The `lang` attribute of the page's `<html>` element.
+   */
+  locale?: string;
+
+  /**
    * Description of the screenshot, shown next to it when reviewing the build
    * in Argos.
    */
@@ -469,6 +476,7 @@ export async function argosScreenshot(
     const [
       colorScheme,
       mediaType,
+      locale,
       puppeteerVersion,
       argosPuppeteerVersion,
       { browserName, browserVersion },
@@ -478,6 +486,9 @@ export async function argosScreenshot(
       ),
       page.evaluate(() =>
         ((window as any).__ARGOS__ as ArgosGlobal).getMediaType(),
+      ),
+      page.evaluate(() =>
+        ((window as any).__ARGOS__ as ArgosGlobal).getLocale(),
       ),
       getPuppeteerVersion(),
       getArgosPuppeteerVersion(),
@@ -491,6 +502,7 @@ export async function argosScreenshot(
       viewport: { width: viewport.width, height: viewport.height },
       colorScheme,
       mediaType,
+      locale: options?.locale ?? locale,
       test: null,
       browser:
         browserName || browserVersion

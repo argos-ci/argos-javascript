@@ -889,6 +889,37 @@ test.describe("#argosScreenshot", () => {
     });
   });
 
+  test.describe("locale", () => {
+    test("reads the language of the page", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      await page.evaluate(() => {
+        document.documentElement.lang = "fr-ch";
+      });
+      const [screenshot] = await argosScreenshot(page, "locale-from-page");
+      const metadata = await readMetadata(screenshot!.path);
+      expect(metadata?.locale).toBe("fr-CH");
+    });
+
+    test("leaves it unset without a valid lang attribute", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      await page.evaluate(() => {
+        document.documentElement.lang = "not a language";
+      });
+      const [screenshot] = await argosScreenshot(page, "locale-invalid");
+      const metadata = await readMetadata(screenshot!.path);
+      expect(metadata?.locale).toBeNull();
+    });
+
+    test("uses the `locale` option first", async ({ page }) => {
+      await page.goto(fixture("basic.html"));
+      const [screenshot] = await argosScreenshot(page, "locale-option", {
+        locale: "de",
+      });
+      const metadata = await readMetadata(screenshot!.path);
+      expect(metadata?.locale).toBe("de");
+    });
+  });
+
   test.describe("with `diff`", () => {
     test("records a preset in the metadata", async ({ page }) => {
       await page.goto(fixture("basic.html"));
