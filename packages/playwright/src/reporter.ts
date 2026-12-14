@@ -7,7 +7,12 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 import chalk from "chalk";
-import { readConfig, upload, uploadTestReport } from "@argos-ci/core";
+import {
+  readConfig,
+  upload,
+  uploadReporterTestReport,
+  type TestReportOption,
+} from "@argos-ci/core";
 import type { UploadParameters } from "@argos-ci/core";
 import { copyFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -75,7 +80,7 @@ export type ArgosReporterOptions<T extends string[] = string[]> = Omit<
    * Can also be turned off with `ARGOS_TEST_REPORT=false`.
    * @default true
    */
-  testReport?: boolean | { name?: string };
+  testReport?: TestReportOption;
 };
 
 /**
@@ -264,40 +269,23 @@ class ArgosReporter implements Reporter {
     );
   }
 
-  /**
-   * Upload the test report of the run. It is a side channel: a failure is
-   * reported, never turned into a failed run.
-   */
-  async uploadTestReport(result: FullResult) {
-    const { testReport = true } = this.config;
-    if (testReport === false) {
-      return;
-    }
-    try {
-      const { shard } = this.playwrightConfig;
-      const uploaded = await uploadTestReport({
-        report: createPlaywrightTestReport({
+  uploadTestReport(result: FullResult) {
+    const { shard } = this.playwrightConfig;
+    return uploadReporterTestReport({
+      option: this.config.testReport,
+      framework: "playwright",
+      shard: shard ? { index: shard.current, total: shard.total } : null,
+      createReport: (root) =>
+        createPlaywrightTestReport({
           config: this.playwrightConfig,
           suite: this.rootSuite,
           result,
+          root,
         }),
-        framework: "playwright",
-        name: typeof testReport === "object" ? testReport.name : undefined,
-        shard: shard ? { index: shard.current, total: shard.total } : null,
-        apiBaseUrl: this.config.apiBaseUrl,
-        token: this.config.token,
-        project: this.config.project,
-      });
-      if (uploaded) {
-        debug(`Test report uploaded: ${uploaded.id}`);
-      }
-    } catch (error) {
-      console.warn(
-        chalk.yellow(
-          `⚠️  Argos could not upload the test report: ${error instanceof Error ? error.message : String(error)}`,
-        ),
-      );
-    }
+      apiBaseUrl: this.config.apiBaseUrl,
+      token: this.config.token,
+      project: this.config.project,
+    });
   }
 
   async onEnd(result: FullResult) {

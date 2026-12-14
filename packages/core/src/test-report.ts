@@ -1,16 +1,14 @@
-import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { gzip } from "node:zlib";
 import { createClient, throwAPIError } from "@argos-ci/api-client";
 import type { ArgosAPISchema } from "@argos-ci/api-client";
-import { createTemporaryDirectory } from "@argos-ci/util";
+import { createTemporaryDirectory, getGitRepositoryPath } from "@argos-ci/util";
 import { resolveArgosToken } from "./auth";
-import { readConfig } from "./config";
+import { readConfig, type Config } from "./config";
 import { debug } from "./debug";
-import { hashFile } from "./hashing";
 import { uploadFileWithPresignedPost } from "./s3";
 
 const gzipAsync = promisify(gzip);
@@ -158,46 +156,24 @@ export function createTestReport(input: {
   };
 }
 
-let repositoryRoot: string | undefined;
-
-/**
- * The root of the git repository, or the working directory outside one.
- */
-function getRepositoryRoot(): string {
-  if (repositoryRoot === undefined) {
-    try {
-      repositoryRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-    } catch {
-      repositoryRoot = process.cwd();
-    }
-  }
-  return repositoryRoot;
-}
-
 /**
  * The path of a test file as Argos identifies it: relative to the repository
  * root, with `/` separators, whatever directory the runner ran from.
  */
-export function getTestReportFilePath(file: string): string {
-  const path = isAbsolute(file) ? relative(getRepositoryRoot(), file) : file;
+export function getTestReportFilePath(file: string, root: string): string {
+  const path = isAbsolute(file) ? relative(root, file) : file;
   return path.split(sep).join("/");
 }
 
-// Runners color their errors for the terminal.
-// eslint-disable-next-line no-control-regex
-const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
-
+/** Without terminal colors and links, and capped. */
 function cleanText(text: string, maxLength: number): string {
-  const plain = text.replace(ANSI_PATTERN, "");
+  const plain = stripVTControlCharacters(text);
   return plain.length > maxLength ? `${plain.slice(0, maxLength)}…` : plain;
 }
 
 /**
- * The message and trace of an error, without terminal colors and capped: a
- * report is uploaded from every run, and a test can fail with megabytes.
+ * The message and trace of an error, cleaned and capped: a report is uploaded
+ * from every run, and a test can fail with megabytes.
  */
 export function getTestReportError(
   error: { message?: string; stack?: string } | undefined,
@@ -211,14 +187,6 @@ export function getTestReportError(
       : {}),
     ...(error.stack ? { trace: cleanText(error.stack, MAX_TRACE_LENGTH) } : {}),
   };
-}
-
-/**
- * Whether reporters upload test reports: on unless `ARGOS_TEST_REPORT` is
- * `false`.
- */
-export function checkIsTestReportEnabled(): boolean {
-  return process.env.ARGOS_TEST_REPORT !== "false";
 }
 
 export interface UploadTestReportParameters {
@@ -240,6 +208,8 @@ export interface UploadTestReportParameters {
    * The shard of the run this report covers, as the runner numbers it
    * (`--shard=2/4` is `{ index: 2, total: 4 }`). Shards report to one run when
    * Argos finds a parallel nonce: `ARGOS_PARALLEL_NONCE`, or the CI run.
+   * `ARGOS_PARALLEL_INDEX` and `ARGOS_PARALLEL_TOTAL` override it, as they do
+   * for builds.
    */
   shard?: { index: number; total: number } | null;
 
@@ -262,42 +232,39 @@ export interface UploadTestReportParameters {
   project?: string;
 }
 
-/**
- * Upload a test report to Argos, which records how long each test took and
- * whether it passed. Only from CI: a local run would skew the durations.
- * Resolves `null` when nothing was uploaded.
- */
-export async function uploadTestReport(
+function getParallel(
+  config: Config,
+  shard: UploadTestReportParameters["shard"],
+): { nonce: string; index: number; total: number } | null {
+  if (!shard || !config.parallelNonce) {
+    return null;
+  }
+  const total = config.parallelTotal ?? shard.total;
+  if (total <= 1) {
+    return null;
+  }
+  return {
+    nonce: config.parallelNonce,
+    index: config.parallelIndex ?? shard.index,
+    total,
+  };
+}
+
+async function uploadTestReportWithConfig(
+  config: Config,
   params: UploadTestReportParameters,
 ): Promise<TestReport | null> {
-  if (!checkIsTestReportEnabled()) {
-    debug("Test report disabled by ARGOS_TEST_REPORT");
-    return null;
-  }
-
-  const config = await readConfig({
-    apiBaseUrl: params.apiBaseUrl,
-    token: params.token,
-    project: params.project,
-  });
-  if (!config.ciProvider || config.ciProvider === "git") {
-    debug("Not running in CI, skipping the test report");
-    return null;
-  }
-
   const authToken = await resolveArgosToken(config);
   const apiClient = createClient({ baseUrl: config.apiBaseUrl, authToken });
 
+  const gzipped = await gzipAsync(JSON.stringify(params.report));
+  const sha256 = createHash("sha256").update(gzipped).digest("hex");
+  const size = gzipped.length;
   const directory = await createTemporaryDirectory();
   const path = join(directory, "test-report.json.gz");
-  await writeFile(path, await gzipAsync(JSON.stringify(params.report)));
-  const [sha256, { size }] = await Promise.all([hashFile(path), stat(path)]);
+  await writeFile(path, gzipped);
 
-  const parallel =
-    params.shard && params.shard.total > 1 && config.parallelNonce
-      ? { nonce: config.parallelNonce, ...params.shard }
-      : null;
-
+  const parallel = getParallel(config, params.shard);
   debug("Creating test report", { size, parallel });
   const createResponse = await apiClient.POST("/test-reports", {
     body: {
@@ -344,4 +311,87 @@ export async function uploadTestReport(
     throwAPIError(finalizeResponse.error, finalizeResponse.response);
   }
   return finalizeResponse.data.testReport;
+}
+
+/**
+ * Upload a test report to Argos, which records how long each test took and
+ * whether it passed. Resolves `null` when Argos doesn't accept test reports.
+ */
+export async function uploadTestReport(
+  params: UploadTestReportParameters,
+): Promise<TestReport | null> {
+  const config = await readConfig({
+    apiBaseUrl: params.apiBaseUrl,
+    token: params.token,
+    project: params.project,
+  });
+  return uploadTestReportWithConfig(config, params);
+}
+
+/**
+ * Whether a reporter uploads its test report: `true` by default, `false` to
+ * turn it off, or the name of the suite when one CI run has several of the
+ * same runner.
+ */
+export type TestReportOption = boolean | { name?: string };
+
+/**
+ * A CI the SDK knows, or one that says so with `CI`: an unknown CI is only
+ * detected as a git checkout.
+ */
+function checkIsCi(config: Config): boolean {
+  if (config.ciProvider && config.ciProvider !== "git") {
+    return true;
+  }
+  const ci = process.env.CI;
+  return Boolean(ci) && ci !== "false" && ci !== "0";
+}
+
+/**
+ * Upload the test report of a reporter's run. Only from CI, where durations
+ * are comparable, and never failing the run: a failure is a warning. Turned
+ * off by the reporter's option or `ARGOS_TEST_REPORT=false`.
+ */
+export async function uploadReporterTestReport(input: {
+  option: TestReportOption | undefined;
+  framework: string;
+  shard: UploadTestReportParameters["shard"];
+  /**
+   * Build the report, only once it is going to be uploaded. File paths are
+   * made relative to `root`, the repository root.
+   */
+  createReport: (root: string) => CtrfReport;
+  apiBaseUrl?: string;
+  token?: string;
+  project?: string;
+}): Promise<void> {
+  const { option = true } = input;
+  if (option === false || process.env.ARGOS_TEST_REPORT === "false") {
+    return;
+  }
+  try {
+    const config = await readConfig({
+      apiBaseUrl: input.apiBaseUrl,
+      token: input.token,
+      project: input.project,
+    });
+    if (!checkIsCi(config)) {
+      debug("Not running in CI, skipping the test report");
+      return;
+    }
+    const root = (await getGitRepositoryPath()) ?? process.cwd();
+    const testReport = await uploadTestReportWithConfig(config, {
+      report: input.createReport(root),
+      framework: input.framework,
+      name: typeof option === "object" ? option.name : undefined,
+      shard: input.shard,
+    });
+    if (testReport) {
+      debug(`Test report uploaded: ${testReport.id}`);
+    }
+  } catch (error) {
+    console.warn(
+      `⚠️ Argos could not upload the test report: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }

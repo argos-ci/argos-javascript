@@ -57,7 +57,10 @@ function getSuiteHooksDuration(steps: TestStep[]): number {
   }, 0);
 }
 
-function getTest(test: TestCase): CtrfTest | null {
+function getTest(
+  test: TestCase,
+  file: { filePath: string; variant: string | null },
+): CtrfTest | null {
   const { results } = test;
   const last = results.at(-1);
   if (!last) {
@@ -74,7 +77,7 @@ function getTest(test: TestCase): CtrfTest | null {
     start,
     stop: start + last.duration,
     ...(suite.length > 0 ? { suite } : {}),
-    filePath: getTestReportFilePath(test.location.file),
+    filePath: file.filePath,
     line: test.location.line,
     testId: test.id,
     ...(test.tags.length > 0 ? { tags: test.tags } : {}),
@@ -94,7 +97,7 @@ function getTest(test: TestCase): CtrfTest | null {
     flaky: test.outcome() === "flaky",
     extra: {
       argos: {
-        variant: test.parent.project()?.name || null,
+        variant: file.variant,
         repeatIndex: test.repeatEachIndex,
         expectedStatus: getExpectedStatus(test),
         workerIndex: last.workerIndex,
@@ -111,19 +114,21 @@ export function createPlaywrightTestReport(input: {
   config: FullConfig;
   suite: Suite;
   result: FullResult;
+  /** The repository root, what file paths are relative to. */
+  root: string;
 }): CtrfReport {
   const tests: CtrfTest[] = [];
   const files = new Map<string, ArgosFileTiming & { setupDuration: number }>();
   for (const test of input.suite.allTests()) {
+    const filePath = getTestReportFilePath(test.location.file, input.root);
+    const variant = test.parent.project()?.name || null;
     // A test without results never ran: stopped by `maxFailures`, or
     // interrupted.
-    const ctrfTest = getTest(test);
+    const ctrfTest = getTest(test, { filePath, variant });
     if (!ctrfTest) {
       continue;
     }
     tests.push(ctrfTest);
-    const filePath = getTestReportFilePath(test.location.file);
-    const variant = test.parent.project()?.name || null;
     const key = JSON.stringify([variant, filePath]);
     const file = files.get(key) ?? {
       filePath,

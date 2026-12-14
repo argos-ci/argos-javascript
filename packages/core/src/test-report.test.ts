@@ -4,6 +4,7 @@ import {
   createTestReport,
   getTestReportError,
   getTestReportFilePath,
+  uploadReporterTestReport,
   uploadTestReport,
 } from "./test-report";
 import {
@@ -72,14 +73,14 @@ describe("createTestReport", () => {
 });
 
 describe("getTestReportFilePath", () => {
-  it("makes an absolute path relative to the repository", () => {
-    expect(getTestReportFilePath(__filename)).toBe(
-      "packages/core/src/test-report.test.ts",
+  it("makes an absolute path relative to the root", () => {
+    expect(getTestReportFilePath("/repo/e2e/login.spec.ts", "/repo")).toBe(
+      "e2e/login.spec.ts",
     );
   });
 
   it("keeps a relative path", () => {
-    expect(getTestReportFilePath("e2e/login.spec.ts")).toBe(
+    expect(getTestReportFilePath("e2e/login.spec.ts", "/repo")).toBe(
       "e2e/login.spec.ts",
     );
   });
@@ -142,18 +143,16 @@ describe("uploadTestReport", () => {
     expect(createTestReportRequests[0]?.parallel).toBeNull();
   });
 
-  it("uploads nothing outside CI", async () => {
-    vi.stubEnv("GITHUB_ACTIONS", "");
-    vi.stubEnv("BUILDKITE", "");
-    await expect(uploadTestReport(params)).resolves.toBeNull();
-    expect(createTestReportRequests).toEqual([]);
-  });
-
-  it("uploads nothing when ARGOS_TEST_REPORT is false", async () => {
+  it("numbers the shard as ARGOS_PARALLEL_INDEX and TOTAL say", async () => {
     stubCi();
-    vi.stubEnv("ARGOS_TEST_REPORT", "false");
-    await expect(uploadTestReport(params)).resolves.toBeNull();
-    expect(createTestReportRequests).toEqual([]);
+    vi.stubEnv("ARGOS_PARALLEL_INDEX", "5");
+    vi.stubEnv("ARGOS_PARALLEL_TOTAL", "8");
+    await uploadTestReport({ ...params, shard: { index: 2, total: 3 } });
+    expect(createTestReportRequests[0]?.parallel).toEqual({
+      nonce: "build-1",
+      index: 5,
+      total: 8,
+    });
   });
 
   it("uploads nothing when Argos does not accept reports", async () => {
@@ -165,5 +164,88 @@ describe("uploadTestReport", () => {
     );
     await expect(uploadTestReport(params)).resolves.toBeNull();
     expect(finalizeTestReportRequests).toEqual([]);
+  });
+});
+
+describe("uploadReporterTestReport", () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    createTestReportRequests.length = 0;
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  function upload(option?: boolean | { name?: string }) {
+    const createReport = vi.fn(() => report);
+    const done = uploadReporterTestReport({
+      option,
+      framework: "vitest",
+      shard: null,
+      createReport,
+      apiBaseUrl: params.apiBaseUrl,
+      token: params.token,
+    });
+    return { done, createReport };
+  }
+
+  it("uploads from CI, named after the option", async () => {
+    stubCi();
+    const { done, createReport } = upload({ name: "unit" });
+    await done;
+    expect(createReport).toHaveBeenCalledWith(expect.any(String));
+    expect(createTestReportRequests).toEqual([
+      expect.objectContaining({ name: "unit", framework: "vitest" }),
+    ]);
+  });
+
+  it("uploads from a CI it doesn't know that sets CI", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "");
+    vi.stubEnv("BUILDKITE", "");
+    vi.stubEnv("CI", "true");
+    await upload().done;
+    expect(createTestReportRequests).toHaveLength(1);
+  });
+
+  it("builds and uploads nothing outside CI", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "");
+    vi.stubEnv("BUILDKITE", "");
+    vi.stubEnv("CI", "");
+    const { done, createReport } = upload();
+    await done;
+    expect(createReport).not.toHaveBeenCalled();
+    expect(createTestReportRequests).toEqual([]);
+  });
+
+  it("builds and uploads nothing when turned off", async () => {
+    stubCi();
+    const byOption = upload(false);
+    await byOption.done;
+    vi.stubEnv("ARGOS_TEST_REPORT", "false");
+    const byEnv = upload();
+    await byEnv.done;
+    expect(byOption.createReport).not.toHaveBeenCalled();
+    expect(byEnv.createReport).not.toHaveBeenCalled();
+    expect(createTestReportRequests).toEqual([]);
+  });
+
+  it("warns when the upload fails, without throwing", async () => {
+    stubCi();
+    server.use(
+      http.post("https://api.argos-ci.dev/test-reports", () =>
+        HttpResponse.json(
+          { error: "Shard 1 already has a report." },
+          { status: 409 },
+        ),
+      ),
+    );
+    await expect(upload().done).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("⚠️ Argos could not upload the test report:"),
+    );
   });
 });

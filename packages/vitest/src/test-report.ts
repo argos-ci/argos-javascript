@@ -128,12 +128,14 @@ export function createVitestTestReport(input: {
   version: string;
   start: number;
   stop: number;
+  /** The repository root, what file paths are relative to. */
+  root: string;
 }): CtrfReport {
   const tests: CtrfTest[] = [];
   const files: ArgosFileTiming[] = [];
   for (const module of input.modules) {
     const file = {
-      filePath: getTestReportFilePath(module.moduleId),
+      filePath: getTestReportFilePath(module.moduleId, input.root),
       variant: module.project.name || null,
     };
     const diagnostic = module.diagnostic();

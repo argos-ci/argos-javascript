@@ -1,7 +1,7 @@
 import {
   readConfig,
   upload,
-  uploadTestReport,
+  uploadReporterTestReport,
   type UploadParameters,
 } from "@argos-ci/core";
 // `Reporter` also lives in `vitest/reporters`, but that entry point is gone in
@@ -67,36 +67,25 @@ export class ArgosReporter implements Reporter {
     await this.onTestRunEnd();
   }
 
-  /**
-   * Upload the test report of the run. It is a side channel: a failure is
-   * reported, never turned into a failed run.
-   */
-  async uploadTestReport(modules: ReadonlyArray<TestModule>) {
-    const { testReport = true } = this.config;
-    if (testReport === false) {
-      return;
-    }
-    try {
-      const { shard } = this.vitest.config;
-      await uploadTestReport({
-        report: createVitestTestReport({
+  uploadTestReport(modules: ReadonlyArray<TestModule>) {
+    const { shard } = this.vitest.config;
+    const stop = Date.now();
+    return uploadReporterTestReport({
+      option: this.config.testReport,
+      framework: "vitest",
+      shard: shard ? { index: shard.index, total: shard.count } : null,
+      createReport: (root) =>
+        createVitestTestReport({
           modules,
           version: this.vitest.version,
           start: this.startTime,
-          stop: Date.now(),
+          stop,
+          root,
         }),
-        framework: "vitest",
-        name: typeof testReport === "object" ? testReport.name : undefined,
-        shard: shard ? { index: shard.index, total: shard.count } : null,
-        apiBaseUrl: this.config.apiBaseUrl,
-        token: this.config.token,
-        project: this.config.project,
-      });
-    } catch (error) {
-      console.warn(
-        `⚠️ Argos could not upload the test report: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+      apiBaseUrl: this.config.apiBaseUrl,
+      token: this.config.token,
+      project: this.config.project,
+    });
   }
 
   // Only on Vitest v4: v3 calls it from `onFinished`, without the modules, so
