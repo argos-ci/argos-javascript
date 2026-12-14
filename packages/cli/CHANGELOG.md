@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.3.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.2.0...%40argos-ci%2Fcli%407.3.0) (2026-12-14)
+
+### Features
+
+* **cli:** pause, resume, delete, test and inspect automation rules ([95a9deb](https://github.com/argos-ci/argos-javascript/commit/95a9deb60432fc5d691963694c4a8674ba4e7323))
+
+
 # [7.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.1.0...%40argos-ci%2Fcli%407.2.0) (2026-12-06)
 
 ### Features

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.41.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.40.0...%40argos-ci%2Fapi-client%400.41.0) (2026-12-14)
+
+### Features
+
+* **api-client:** add the automation workflow endpoints ([f52bfa7](https://github.com/argos-ci/argos-javascript/commit/f52bfa7fdc7d684c1471662a02030caba146c2cd))
+
+
 # [0.40.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.39.1...%40argos-ci%2Fapi-client%400.40.0) (2026-12-06)
 
 ### Features
