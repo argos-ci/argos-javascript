@@ -125,7 +125,7 @@ describe("argos baseline download", () => {
     );
 
     expect(error.status).not.toBe(0);
-    expect(error.stderr).toContain("requires a project token");
+    expect(error.stderr).toContain("requires a project API key");
     expect(error.stderr).toContain(
       "Finding the baseline takes the project's token",
     );
