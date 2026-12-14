@@ -917,15 +917,16 @@ function formatStepsPath(
   const indent = "  ".repeat(depth);
   return [
     `${indent}${title} · ${path.id}`,
-    ...(path.steps.length > 0
-      ? formatSteps(path.steps, depth + 1)
-      : [`${indent}  No steps`]),
+    ...formatSteps(path.steps, depth + 1),
   ];
 }
 
 /** A rule's steps as a tree, each with the id its runs report. */
 function formatSteps(steps: AutomationStep[], depth: number): string[] {
   const indent = "  ".repeat(depth);
+  if (steps.length === 0) {
+    return [`${indent}No steps`];
+  }
   return steps.flatMap((step) => {
     switch (step.type) {
       case "action":
@@ -955,17 +956,41 @@ function formatSteps(steps: AutomationStep[], depth: number): string[] {
   });
 }
 
+function formatTrigger(trigger: AutomationRule["graph"]["trigger"]): string {
+  return trigger.schedule
+    ? `schedule, ${formatSchedule(trigger.schedule)}`
+    : trigger.events.join(", ");
+}
+
+/** The type of every action in a rule, whatever path it sits on. */
+function getActionTypes(steps: AutomationStep[]): AutomationAction["type"][] {
+  return steps.flatMap((step) => {
+    switch (step.type) {
+      case "action":
+        return [step.action.type];
+      case "delay":
+        return [];
+      case "branch":
+        return [...step.paths, step.otherwise].flatMap((path) =>
+          getActionTypes(path.steps),
+        );
+      case "waitForReview":
+        return [step.approved, step.rejected, step.timedOut].flatMap((path) =>
+          getActionTypes(path.steps),
+        );
+    }
+  });
+}
+
 export function formatAutomationRule(rule: AutomationRule): string {
   const { trigger, steps } = rule.graph;
   return [
     `Rule ${sanitizeTerminalText(rule.name)} [${formatAutomationState(rule)}]`,
     `ID: ${rule.id}`,
-    trigger.schedule
-      ? `Trigger: schedule, ${formatSchedule(trigger.schedule)}`
-      : `Trigger: ${trigger.events.join(", ")}`,
+    `Trigger: ${formatTrigger(trigger)}`,
     `Conditions: ${formatConditionGroup(trigger.when)}`,
     "Steps:",
-    ...(steps.length > 0 ? formatSteps(steps, 1) : ["  No steps"]),
+    ...formatSteps(steps, 1),
     `Updated: ${rule.updatedAt}`,
   ].join("\n");
 }
@@ -980,21 +1005,13 @@ export function formatAutomationRules(rules: AutomationRule[]): string {
     ...rules.flatMap((rule) => [
       `${sanitizeTerminalText(rule.name)} [${formatAutomationState(rule)}]`,
       `  ID: ${rule.id}`,
-      `  Events: ${rule.events.join(", ")}`,
-      `  Actions: ${rule.actions.map((action) => action.action).join(", ")}`,
+      `  Trigger: ${formatTrigger(rule.graph.trigger)}`,
+      `  Actions: ${[...new Set(getActionTypes(rule.graph.steps))].join(", ") || "none"}`,
       "",
     ]),
   ]
     .slice(0, -1)
     .join("\n");
-}
-
-export function formatDeletedAutomationRule({
-  ruleId,
-}: {
-  ruleId: string;
-}): string {
-  return `Deleted automation rule ${ruleId}.`;
 }
 
 /** The action runs of a run, one per line, with why one failed. */

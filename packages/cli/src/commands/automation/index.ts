@@ -8,7 +8,6 @@ import {
   formatAutomationRules,
   formatAutomationRuns,
   formatAutomationTest,
-  formatDeletedAutomationRule,
 } from "../../lib/format";
 import { fetchPages } from "../../lib/pagination";
 import {
@@ -19,6 +18,7 @@ import {
   tokenOption,
   type LimitOption,
 } from "../../options";
+import type { ProjectTarget } from "../../lib/target";
 import { runProjectAction, type ProjectCommandOptions } from "../project/_run";
 import {
   resolveActions,
@@ -56,42 +56,7 @@ const definitionFileOption = new Option(
   "Read the rule definition from a JSON file",
 );
 
-const EXAMPLE_DEFINITION = `Example definition, a graph that posts in Slack when a build with changes
-waits a day without a review:
-  {
-    "name": "Remind reviewers after a day",
-    "graph": {
-      "version": 1,
-      "trigger": {
-        "events": ["build.completed"],
-        "when": {
-          "match": "all",
-          "conditions": [{ "type": "build-conclusion", "value": "changes-detected" }]
-        }
-      },
-      "steps": [
-        {
-          "id": "wait",
-          "type": "waitForReview",
-          "timeoutMinutes": 1440,
-          "approved": { "id": "approved", "steps": [] },
-          "rejected": { "id": "rejected", "steps": [] },
-          "timedOut": {
-            "id": "timed-out",
-            "steps": [
-              {
-                "id": "remind",
-                "type": "action",
-                "action": { "type": "sendSlackMessage", "payload": { "name": "builds" } }
-              }
-            ]
-          }
-        }
-      ]
-    }
-  }
-
-Short form, for actions that run one after the other when every condition
+const EXAMPLE_DEFINITION = `Example, a rule whose actions run one after the other when every condition
 matches:
   {
     "name": "Post in Slack when a build needs review",
@@ -100,11 +65,55 @@ matches:
     "actions": [{ "type": "sendSlackMessage", "payload": { "name": "builds" } }]
   }
 
+A rule with Paths, a Delay, a Wait for review or a schedule takes a \`graph\`:
+start from \`argos automation get <ruleId> --json\`, or see
+https://argos-ci.com/docs/learn/automations/build-automations-with-ai-agents#rule-definition.
 \`argos automation targets\` lists the ids actions take.`;
 
 const EXAMPLE_ACTIONS = `Example:
   argos automation test --event build.completed \\
     --actions '[{ "type": "sendSlackMessage", "payload": { "name": "builds" } }]'`;
+
+/**
+ * Register an `automation <name> <ruleId>` command acting on one rule as the
+ * user: `perform` gets the rule's project and id, and its result is printed
+ * with `format`, or as JSON with `--json`.
+ */
+function defineRuleCommand<
+  TResult,
+  TOptions extends ProjectCommandOptions = ProjectCommandOptions,
+>(
+  automation: Command,
+  opts: {
+    name: string;
+    description: string;
+    /** Options, aliases and help beyond the project, token and `--json`. */
+    configure?: (command: Command) => void;
+    perform: (
+      target: ProjectTarget & { ruleId: string },
+      options: TOptions,
+    ) => Promise<TResult>;
+    format: (data: TResult) => string;
+  },
+) {
+  const command = automation
+    .command(opts.name)
+    .description(opts.description)
+    .argument("<ruleId>", RULE_ID_DESCRIPTION);
+  opts.configure?.(command);
+  command
+    .addOption(managedProjectPathOption)
+    .addOption(tokenOption)
+    .addOption(jsonOption)
+    .action((ruleId: string, options: TOptions) =>
+      runProjectAction({
+        options,
+        auth: "user",
+        handler: (target) => opts.perform({ ...target, ruleId }, options),
+        format: opts.format,
+      }),
+    );
+}
 
 export function automationCommand(program: Command) {
   const automation = program
@@ -155,29 +164,19 @@ export function automationCommand(program: Command) {
         }),
     );
 
-  automation
-    .command("get")
-    .description(
+  defineRuleCommand(automation, {
+    name: "get",
+    description:
       "Fetch an automation rule, with the `graph` to edit and send back to `argos automation update`",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action((ruleId: string, options: ProjectCommandOptions) =>
-      runProjectAction({
-        options,
-        auth: "user",
-        handler: async ({ client, owner, project }) =>
-          unwrap(
-            await client.GET(
-              "/projects/{owner}/{project}/automation-rules/{ruleId}",
-              { params: { path: { owner, project, ruleId } } },
-            ),
-          ),
-        format: formatAutomationRule,
-      }),
-    );
+    perform: async ({ client, owner, project, ruleId }) =>
+      unwrap(
+        await client.GET(
+          "/projects/{owner}/{project}/automation-rules/{ruleId}",
+          { params: { path: { owner, project, ruleId } } },
+        ),
+      ),
+    format: formatAutomationRule,
+  });
 
   automation
     .command("create")
@@ -205,142 +204,94 @@ export function automationCommand(program: Command) {
       }),
     );
 
-  automation
-    .command("update")
-    .description(
+  defineRuleCommand(automation, {
+    name: "update",
+    description:
       "Replace an automation rule's definition with the one you send. Edit the `graph` from `argos automation get <ruleId> --json` and send it back with the rule's `name`. A rule that branches, waits, runs on a schedule or matches any of several conditions takes a `graph` only",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addHelpText("after", `\n${EXAMPLE_DEFINITION}\n`)
-    .addOption(definitionOption)
-    .addOption(definitionFileOption)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action(
-      (ruleId: string, options: ProjectCommandOptions & DefinitionOptions) =>
-        runProjectAction({
-          options,
-          auth: "user",
-          handler: async ({ client, owner, project }) => {
-            const body = await resolveDefinition(options);
-            return unwrap(
-              await client.PUT(
-                "/projects/{owner}/{project}/automation-rules/{ruleId}",
-                { params: { path: { owner, project, ruleId } }, body },
-              ),
-            );
-          },
-          format: formatAutomationRule,
-        }),
-    );
+    configure: (command) =>
+      command
+        .addHelpText("after", `\n${EXAMPLE_DEFINITION}\n`)
+        .addOption(definitionOption)
+        .addOption(definitionFileOption),
+    perform: async (
+      { client, owner, project, ruleId },
+      options: ProjectCommandOptions & DefinitionOptions,
+    ) => {
+      const body = await resolveDefinition(options);
+      return unwrap(
+        await client.PUT(
+          "/projects/{owner}/{project}/automation-rules/{ruleId}",
+          { params: { path: { owner, project, ruleId } }, body },
+        ),
+      );
+    },
+    format: formatAutomationRule,
+  });
 
-  automation
-    .command("pause")
-    .alias("deactivate")
-    .description(
+  defineRuleCommand(automation, {
+    name: "pause",
+    description:
       "Stop a rule from running, and cancel its runs waiting at a Delay or a Wait for review. It keeps its definition and run history: resume it with `argos automation resume`",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action((ruleId: string, options: ProjectCommandOptions) =>
-      runProjectAction({
-        options,
-        auth: "user",
-        handler: async ({ client, owner, project }) =>
-          unwrap(
-            await client.POST(
-              "/projects/{owner}/{project}/automation-rules/{ruleId}/deactivate",
-              { params: { path: { owner, project, ruleId } } },
-            ),
-          ),
-        format: formatAutomationRule,
-      }),
-    );
+    configure: (command) => command.alias("deactivate"),
+    perform: async ({ client, owner, project, ruleId }) =>
+      unwrap(
+        await client.POST(
+          "/projects/{owner}/{project}/automation-rules/{ruleId}/deactivate",
+          { params: { path: { owner, project, ruleId } } },
+        ),
+      ),
+    format: formatAutomationRule,
+  });
 
-  automation
-    .command("resume")
-    .description(
+  defineRuleCommand(automation, {
+    name: "resume",
+    description:
       "Resume a paused rule. It runs again from the next event, or the next scheduled time. A project runs up to 100 active rules",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action((ruleId: string, options: ProjectCommandOptions) =>
-      runProjectAction({
-        options,
-        auth: "user",
-        handler: async ({ client, owner, project }) =>
-          unwrap(
-            await client.POST(
-              "/projects/{owner}/{project}/automation-rules/{ruleId}/activate",
-              { params: { path: { owner, project, ruleId } } },
-            ),
-          ),
-        format: formatAutomationRule,
-      }),
-    );
+    perform: async ({ client, owner, project, ruleId }) =>
+      unwrap(
+        await client.POST(
+          "/projects/{owner}/{project}/automation-rules/{ruleId}/activate",
+          { params: { path: { owner, project, ruleId } } },
+        ),
+      ),
+    format: formatAutomationRule,
+  });
 
-  automation
-    .command("delete")
-    .description(
+  defineRuleCommand(automation, {
+    name: "delete",
+    description:
       "Delete a rule, and cancel its runs waiting at a Delay or a Wait for review. To stop it for a while, use `argos automation pause`",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action((ruleId: string, options: ProjectCommandOptions) =>
-      runProjectAction({
-        options,
-        auth: "user",
-        handler: async ({ client, owner, project }) => {
-          unwrapEmpty(
-            await client.DELETE(
-              "/projects/{owner}/{project}/automation-rules/{ruleId}",
-              { params: { path: { owner, project, ruleId } } },
-            ),
-          );
-          return { deleted: true, ruleId };
-        },
-        format: formatDeletedAutomationRule,
-      }),
-    );
+    perform: async ({ client, owner, project, ruleId }) => {
+      unwrapEmpty(
+        await client.DELETE(
+          "/projects/{owner}/{project}/automation-rules/{ruleId}",
+          { params: { path: { owner, project, ruleId } } },
+        ),
+      );
+      return { deleted: true, ruleId };
+    },
+    format: ({ ruleId }) => `Deleted automation rule ${ruleId}.`,
+  });
 
-  automation
-    .command("runs")
-    .description(
+  defineRuleCommand(automation, {
+    name: "runs",
+    description:
       "List a rule's runs, most recent first: the event that ran it, the steps and paths it went through, where it waits, and what each action did",
-    )
-    .argument("<ruleId>", RULE_ID_DESCRIPTION)
-    .addOption(limitOption)
-    .addOption(managedProjectPathOption)
-    .addOption(tokenOption)
-    .addOption(jsonOption)
-    .action((ruleId: string, options: ProjectCommandOptions & LimitOption) =>
-      runProjectAction({
-        options,
-        auth: "user",
-        handler: ({ client, owner, project }) =>
-          fetchPages(toLimit(options.limit), async (pagination) =>
-            unwrap(
-              await client.GET(
-                "/projects/{owner}/{project}/automation-rules/{ruleId}/runs",
-                {
-                  params: {
-                    path: { owner, project, ruleId },
-                    query: pagination,
-                  },
-                },
-              ),
-            ),
+    configure: (command) => command.addOption(limitOption),
+    perform: (
+      { client, owner, project, ruleId },
+      options: ProjectCommandOptions & LimitOption,
+    ) =>
+      fetchPages(toLimit(options.limit), async (pagination) =>
+        unwrap(
+          await client.GET(
+            "/projects/{owner}/{project}/automation-rules/{ruleId}/runs",
+            { params: { path: { owner, project, ruleId }, query: pagination } },
           ),
-        format: formatAutomationRuns,
-      }),
-    );
+        ),
+      ),
+    format: formatAutomationRuns,
+  });
 
   automation
     .command("targets")

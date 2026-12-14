@@ -35,14 +35,12 @@ worked examples are in
 ## Access
 
 - Only **project admins** manage rules. Anyone else gets a 403: "You are not
-  an administrator of this project."
+  an administrator of this project." A project admin has to do it.
 - Use the Argos MCP server (OAuth) or a **personal API key**. Project API keys
   are refused.
 - Reading (list, get, runs, targets) needs the `projects:read` scope. Every
-  change, tests included, needs `projects:write`. With the CLI, `argos login`
-  grants `projects:write` only when the user picks "Admin" access; an
-  `Insufficient scope` error means running `argos login` again and choosing
-  it.
+  change, tests included, needs `projects:write`. With the CLI, load the
+  **argos-cli** skill for its tokens and for an `Insufficient scope` error.
 
 ## Tools
 
@@ -91,7 +89,9 @@ the CLI (`npm i -g @argos-ci/cli@latest`) or use the MCP tools.
    reach, with the ids their payloads take:
    - `slack`: the connected workspace, or null. Slack actions name a channel
      (`name`), so nothing to look up, but null means Slack isn't connected to
-     the team: tell the user to connect it in team settings.
+     the team, and `upToDate: false` that it needs connecting again: tell the
+     user to do it in team settings. A private channel needs the Argos app
+     invited first.
    - `msTeamsChannels`, `discordChannels`, `webhooks`: `id` for `webhookId`.
      `webhooks` is null unless you administer the team.
    - `members`: `id` for `userIds`.
@@ -131,15 +131,17 @@ the CLI (`npm i -g @argos-ci/cli@latest`) or use the MCP tools.
    it will post first: a message can't be recalled. Only
    `sendSlackMessage`, `sendMsTeamsMessage`, `sendDiscordMessage` and
    `sendEmail` can be tested, up to 10 actions at once, and a test email goes
-   to you only. A 409 means the project has no such event yet: skip the test
-   and say so. A 400 names a wrong target, such as a Slack channel not found.
+   to you only. A 409 means the project has no such event yet: save without
+   testing and say so. A 400 names a wrong target, such as a Slack channel not
+   found.
 
 7. **Save it.** `createAutomationRule` with `{ name, graph }`, or `argos
 automation create --definition-file rule.json`. The rule starts active and
-   comes back with its `id`. To change a rule, read it with
-   `getAutomationRule`, edit its `graph`, and send `{ name, graph }` to
-   `updateAutomationRule`: an update replaces the whole definition. A team
-   project lists its rules in Argos under Automations
+   comes back with its `id`. A 400 names the `field` at fault, such as
+   `graph.steps.0.action`, one problem at a time: fix it and send again. To
+   change a rule, start from its current graph, as
+   [Rule body](references/graph.md#rule-body) shows. A team project lists its
+   rules in Argos under Automations
    (`https://app.argos-ci.com/<owner>/<project>/automations`).
 
 8. **Check it ran.** After the next matching event, `listAutomationRuleRuns`
@@ -161,16 +163,14 @@ automation create --definition-file rule.json`. The rule starts active and
 
 ## Pause, resume, delete
 
-- **Pause** (`deactivateAutomationRule`, `argos automation pause`) stops the
-  rule and cancels its runs waiting at a Delay or a Wait for review. It keeps
-  its definition and run history. `listAutomationRules` with `active: false`
-  (`--active false`) lists paused rules.
-- **Resume** (`activateAutomationRule`, `argos automation resume`) runs it
-  again from the next event or scheduled time. A project runs up to 100
-  active rules; past that, creating or resuming one is a 400.
-- **Delete** (`deleteAutomationRule`, `argos automation delete`) removes it and
-  cancels its waiting runs. Prefer pause when the user may want it back, and
-  confirm with the user before deleting.
+- **Pause** stops the rule and cancels its runs waiting at a Delay or a Wait
+  for review. It keeps its definition and run history. Listing rules with
+  `active: false` (`--active false`) shows the paused ones.
+- **Resume** runs it again from the next event or scheduled time. A project
+  runs up to 100 active rules; past that, creating or resuming one is a 400:
+  pause or delete a rule first.
+- **Delete** removes it and cancels its waiting runs. Prefer pause when the
+  user may want it back, and confirm with the user before deleting.
 
 ## Email outside the team
 
@@ -186,16 +186,3 @@ is never emailed again.
   day: resending within a day of the last one is a 400.
 - A project can add 20 new addresses a day.
 - Tell the user the address gets nothing until it confirms.
-
-## Errors
-
-| Error                                               | What to do                                                                  |
-| --------------------------------------------------- | --------------------------------------------------------------------------- |
-| 400 with a `field`, such as `graph.steps.0.action`  | Fix that field; the message says what is wrong. One problem at a time.      |
-| 400 "Slack isn't connected to this team"            | Ask the user to connect Slack in team settings.                             |
-| 400 "Slack channel ... not found"                   | Check the name, or invite the Argos app to the private channel.             |
-| 400 "A project runs up to 100 automations"          | Pause or delete a rule first.                                               |
-| 403 "You are not an administrator of this project." | A project admin has to do it.                                               |
-| 403 "Insufficient scope"                            | `argos login` again with "Admin" access, or a personal API key.             |
-| 409 on update                                       | The rule isn't linear: send a `graph`, not `events`/`conditions`/`actions`. |
-| 409 on test                                         | No event of that kind yet: save without testing.                            |

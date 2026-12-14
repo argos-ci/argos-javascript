@@ -267,15 +267,12 @@ Never guess one.
 - `sendSlackMessage` posts to a channel of the account's Slack workspace.
   `name` is the channel's name, with or without `#` (1 to 256 characters,
   required). `slackId` is its Slack id, such as `C0123456789`, used instead of
-  `name` when set. `slack` is null until the team connects Slack; when
-  `slack.upToDate` is false, the team has to connect Slack again. A private channel
-  needs the Argos app invited first.
+  `name` when set.
 - `sendMsTeamsMessage` and `sendDiscordMessage` post to a channel the account
   registered, by its `id`.
 - `callWebhook` sends the event that ran the rule to one of the account's
   webhooks covering the project: `build.completed`, `build.reviewed`,
-  `test.regressed`, or `activity.summarized` on a schedule. `webhooks` is null
-  when you are not an administrator of the account.
+  `test.regressed`, or `activity.summarized` on a schedule.
 - `requestReview` asks 1 to 20 members to review the build.
 - `sendEmail` emails a summary of the build, or of the project's activity on a
   schedule, to up to 50 members (`userIds`, may be empty) and 10 outside
@@ -293,33 +290,14 @@ Never guess one.
 | Delay                                | yes             | yes            | yes            | yes      |
 | Paths                                | yes             | yes            | yes            | no       |
 | Wait for review                      | only event      | no             | no             | no       |
-| Build conditions                     | yes             | yes            | yes            | no       |
-| `review-state`, `review-by`          | no              | only event     | no             | no       |
-| `test-name`                          | no              | no             | only event     | no       |
 
-Paths need a condition, and a Schedule takes none, so a scheduled rule is
-actions and Delays.
+Which condition fits which event is in [Conditions](#conditions). Paths need a
+condition, so a scheduled rule is actions and Delays.
 
 ## Limits
 
-| What                                | Limit                       |
-| ----------------------------------- | --------------------------- |
-| Steps in a graph, all paths counted | 50                          |
-| Paths nested in paths               | 5 levels                    |
-| Paths in one Paths step             | 10                          |
-| Conditions in a group               | 20                          |
-| Condition text value                | 255 characters              |
-| Rule name                           | 3 to 100 characters         |
-| Path name                           | 100 characters              |
-| Delay, Wait for review timeout      | 1 minute to 30 days (43200) |
-| Schedule time                       | On the hour or half hour    |
-| Active rules in a project           | 100                         |
-| `requestReview` reviewers           | 20                          |
-| `sendEmail` members                 | 50                          |
-| `sendEmail` outside addresses       | 10                          |
-| `sendEmail` note                    | 1000 characters             |
-| Actions in one test                 | 10                          |
-| New outside addresses per project   | 20 a day                    |
+The limits of each field are given with it above. A graph also holds 50 steps
+at most, all paths counted, and Paths nest 5 levels deep at most.
 
 ## Examples
 

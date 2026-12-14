@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { fail } from "./cli-error";
+import { readInlineOrFile } from "./inline-or-file";
 
 export type BodyOptions = {
   body?: string | undefined;
@@ -18,26 +18,14 @@ export async function resolveBody(
   options: BodyOptions,
   { required = false }: { required?: boolean } = {},
 ): Promise<string | undefined> {
-  const { body, bodyFile } = options;
-
-  if (body !== undefined && bodyFile !== undefined) {
-    fail("Use either --body or --body-file, not both.");
-  }
+  const body = await readInlineOrFile({
+    flag: "body",
+    inline: options.body,
+    file: options.bodyFile,
+  });
 
   if (body !== undefined) {
     return body;
-  }
-
-  if (bodyFile !== undefined) {
-    try {
-      return await readFile(bodyFile, "utf8");
-    } catch (error) {
-      fail(
-        `Failed to read --body-file "${bodyFile}": ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
   }
 
   if (required) {
