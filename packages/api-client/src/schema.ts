@@ -746,6 +746,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/test-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a test report
+         * @description Register the report of a test run, or of one of its shards, and get a signed upload for the file: a gzipped CTRF report. Finalize the report once uploaded.
+         *
+         *     Shards sending the same `parallel.nonce` report to one run.
+         *
+         *     When Argos doesn't accept test reports, it answers `accepted: false` and creates nothing: skip the upload.
+         */
+        post: operations["createTestReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-reports/{testReportId}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalize a test report
+         * @description Mark a test report as uploaded. Argos then reads it in the background. Finalizing it again changes nothing.
+         */
+        post: operations["finalizeTestReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/builds/finalize": {
         parameters: {
             query?: never;
@@ -2225,7 +2269,7 @@ export interface components {
         TeamUserLevel: "owner" | "billing" | "member" | "contributor";
         /**
          * @description What a project API key can do on its projects:
-         *     - `builds:write`: Create, update and finalize builds and their screenshots.
+         *     - `builds:write`: Create, update and finalize builds and their screenshots, and upload test reports.
          *     - `deployments:write`: Create and finalize deployments.
          *     - `projects:read`: Read builds, screenshot diffs, tests and deployments.
          *     - `media:read`: Read the images and videos uploaded to the projects.
@@ -3851,6 +3895,17 @@ export interface components {
                 /** @description The users who reacted with this emoji. */
                 users: components["schemas"]["User"][];
             }[];
+        };
+        /** @description The report of a test run, or of one shard of it */
+        TestReport: {
+            id: string;
+            /** @description The run the report belongs to, shared by its shards */
+            testRunId: string;
+            /**
+             * @description `uploading` until finalized, `processing` while Argos reads the report, then `complete`, or `error` when the report can't be read.
+             * @enum {string}
+             */
+            status: "uploading" | "processing" | "complete" | "error";
         };
         /** @description The authenticated user. */
         Me: {
@@ -8495,6 +8550,214 @@ export interface operations {
             };
             /** @description Invalid parameters */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
+                    project?: string | null;
+                    /** @description The name of the test suite, so two suites of one CI run make two runs. Defaults to `framework`. */
+                    name?: string | null;
+                    /** @description The test runner, such as `playwright` or `vitest` */
+                    framework: string;
+                    /** @description The commit the tests ran on */
+                    commit: components["schemas"]["GitCommitSha"];
+                    /** @description The branch the tests ran on */
+                    branch: components["schemas"]["GitBranch"];
+                    /** @description The pull request number */
+                    prNumber?: number | null;
+                    /** @description The head commit of the pull request */
+                    prHeadCommit?: components["schemas"]["GitCommitSha"] | null;
+                    /** @description The CI provider being used */
+                    ciProvider?: string | null;
+                    /** @description The ID of the CI run */
+                    runId?: string | null;
+                    /** @description The attempt number of the CI run */
+                    runAttempt?: number | null;
+                    /** @description Set when the run is split into shards, each uploading its own report */
+                    parallel?: {
+                        /** @description Shared by every shard of the run, and unique to it: include the CI run attempt. */
+                        nonce: string;
+                        /** @description The shard this report comes from, starting at 1 */
+                        index: number;
+                        /** @description How many shards the run has */
+                        total: number;
+                    } | null;
+                    report: {
+                        /**
+                         * @description The format of the report: CTRF (https://ctrf.io)
+                         * @constant
+                         */
+                        format: "ctrf";
+                        /** @description The CTRF version the report follows */
+                        specVersion: string;
+                        /** @description The SHA-256 of the gzipped report */
+                        sha256: components["schemas"]["Sha256Hash"];
+                        /** @description The size of the gzipped report in bytes, at most 50 MB. Argos accepts an upload of exactly this size. */
+                        size: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Test reports are not accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        accepted: false;
+                    };
+                };
+            };
+            /** @description Test report created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        accepted: true;
+                        testReport: components["schemas"]["TestReport"];
+                        upload: {
+                            /**
+                             * Format: uri
+                             * @description Upload the gzipped report with a `multipart/form-data` POST to this URL: `fields` first, then the file in a `file` field.
+                             */
+                            postUrl: string;
+                            fields: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    finalizeTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The test report ID */
+                testReportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Test report finalized */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        testReport: components["schemas"]["TestReport"];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
