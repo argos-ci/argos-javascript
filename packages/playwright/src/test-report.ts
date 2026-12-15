@@ -14,6 +14,7 @@ import {
   type CtrfReport,
   type CtrfStatus,
   type CtrfTest,
+  type TestCaseIdentity,
 } from "@argos-ci/core";
 
 function getStatus(status: TestResult["status"]): CtrfStatus {
@@ -57,18 +58,37 @@ function getSuiteHooksDuration(steps: TestStep[]): number {
   }, 0);
 }
 
-function getTest(
+/**
+ * The describe titles of a suite or test, then a test's own title: empty for
+ * a file.
+ */
+export function getTitlePath(node: Suite | TestCase): string[] {
+  // The root, the project and the file come first.
+  return node.titlePath().slice(3);
+}
+
+/**
+ * Where a test is and what it is called, which Argos names it by across runs.
+ */
+export function getTestIdentity(
   test: TestCase,
-  file: { filePath: string; variant: string | null },
-): CtrfTest | null {
+  root: string,
+): TestCaseIdentity {
+  return {
+    variant: test.parent.project()?.name || null,
+    filePath: getTestReportFilePath(test.location.file, root),
+    titlePath: getTitlePath(test),
+  };
+}
+
+function getTest(test: TestCase, identity: TestCaseIdentity): CtrfTest | null {
   const { results } = test;
   const last = results.at(-1);
   if (!last) {
     return null;
   }
   const earlier = results.slice(0, -1);
-  // The root, the project and the file come before the describe titles.
-  const suite = test.titlePath().slice(3, -1);
+  const suite = identity.titlePath.slice(0, -1);
   const start = last.startTime.getTime();
   return {
     name: test.title,
@@ -77,7 +97,7 @@ function getTest(
     start,
     stop: start + last.duration,
     ...(suite.length > 0 ? { suite } : {}),
-    filePath: file.filePath,
+    filePath: identity.filePath,
     line: test.location.line,
     testId: test.id,
     ...(test.tags.length > 0 ? { tags: test.tags } : {}),
@@ -97,7 +117,7 @@ function getTest(
     flaky: test.outcome() === "flaky",
     extra: {
       argos: {
-        variant: file.variant,
+        variant: identity.variant,
         repeatIndex: test.repeatEachIndex,
         expectedStatus: getExpectedStatus(test),
         workerIndex: last.workerIndex,
@@ -107,8 +127,8 @@ function getTest(
 }
 
 /**
- * The CTRF report of a Playwright run: the tests that ran, and the time each
- * file took, hooks included.
+ * The CTRF report of a Playwright run: the tests that ran, the time each file
+ * took, hooks included, and how the shard was planned.
  */
 export function createPlaywrightTestReport(input: {
   config: FullConfig;
@@ -116,15 +136,18 @@ export function createPlaywrightTestReport(input: {
   result: FullResult;
   /** The repository root, what file paths are relative to. */
   root: string;
+  /** Whether the shard ran the tests Argos durations gave it. */
+  balanced: boolean;
 }): CtrfReport {
   const tests: CtrfTest[] = [];
   const files = new Map<string, ArgosFileTiming & { setupDuration: number }>();
-  for (const test of input.suite.allTests()) {
-    const filePath = getTestReportFilePath(test.location.file, input.root);
-    const variant = test.parent.project()?.name || null;
+  const plannedTests = input.suite.allTests();
+  for (const test of plannedTests) {
+    const identity = getTestIdentity(test, input.root);
+    const { filePath, variant } = identity;
     // A test without results never ran: stopped by `maxFailures`, or
     // interrupted.
-    const ctrfTest = getTest(test, { filePath, variant });
+    const ctrfTest = getTest(test, identity);
     if (!ctrfTest) {
       continue;
     }
@@ -148,6 +171,7 @@ export function createPlaywrightTestReport(input: {
     generatedBy: "@argos-ci/playwright",
     tests,
     files: Array.from(files.values()),
+    plan: { balanced: input.balanced, plannedTests: plannedTests.length },
     start,
     stop: start + input.result.duration,
   });
