@@ -213,6 +213,9 @@ describe("uploadReporterTestReport", () => {
     vi.stubEnv("GITHUB_ACTIONS", "");
     vi.stubEnv("BUILDKITE", "");
     vi.stubEnv("CI", "true");
+    // Git alone finds no branch on a detached checkout, as CI makes.
+    vi.stubEnv("ARGOS_BRANCH", "main");
+    vi.stubEnv("ARGOS_COMMIT", "f16f980bd17cccfa93a1ae7766727e67950773d0");
     await upload().done;
     expect(createTestReportRequests).toHaveLength(1);
   });
