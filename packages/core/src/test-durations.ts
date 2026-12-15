@@ -1,9 +1,19 @@
 import { createHash } from "node:crypto";
-import { createClient, throwAPIError } from "@argos-ci/api-client";
-import { resolveArgosToken } from "./auth";
+import {
+  createClient,
+  formatAPIError,
+  throwAPIError,
+} from "@argos-ci/api-client";
+import { MissingArgosTokenError, resolveArgosToken } from "./auth";
 import { readConfig } from "./config";
 import { debug } from "./debug";
-import type { UploadTestReportParameters } from "./test-report";
+import {
+  checkIsTestReportOff,
+  getTestReportName,
+  getTestReportRoot,
+  type TestReportOption,
+  type UploadTestReportParameters,
+} from "./test-report";
 import {
   getSharedParallel,
   getTestRunBody,
@@ -34,6 +44,9 @@ export interface TestCaseIdentity {
   titlePath: string[];
 }
 
+/** Where a test file is, which Argos names it by. */
+export type TestFileIdentity = Omit<TestCaseIdentity, "titlePath">;
+
 /**
  * How Argos names a test, or a file, across runs.
  */
@@ -43,6 +56,14 @@ export function getTestCaseKey(identity: TestCaseIdentity): string {
       JSON.stringify([identity.variant, identity.filePath, identity.titlePath]),
     )
     .digest("hex");
+}
+
+/**
+ * How Argos names a file across runs, as the `files` timings of test reports
+ * name it: a test case of no titles.
+ */
+export function getTestFileKey(identity: TestFileIdentity): string {
+  return getTestCaseKey({ ...identity, titlePath: [] });
 }
 
 /** Sent as test reports send them, to reach the same run. */
@@ -56,9 +77,39 @@ export type GetTestDurationsParameters = Pick<
 };
 
 /**
+ * How long a durations request may take, retries included. Each shard waits
+ * for it before running any test.
+ */
+const DURATIONS_TIMEOUT = 60_000;
+
+/**
+ * Argos can't send durations for a reason every shard meets alike, such as
+ * the config or the response of the API to it: each shard then shards the
+ * tests itself, so they still split them between them. Any other failure, a
+ * network error or an error of the API, may hit some shards only.
+ */
+export class TestDurationsUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TestDurationsUnavailableError";
+  }
+}
+
+/**
+ * Whether the API turns the request down for what it is, as it would for
+ * every shard: not a timeout, a rate limit, or a conflict between shards.
+ */
+function checkIsRequestRefused(status: number): boolean {
+  return status >= 400 && status < 500 && ![408, 409, 429].includes(status);
+}
+
+/**
  * Get how long each file or test of the project takes, to split a run's shards
  * by duration. The shards ask for the run they report to, and Argos gives each
  * the same durations. Resolves `null` when Argos doesn't serve durations.
+ *
+ * Throws a {@link TestDurationsUnavailableError} when it can't get them for a
+ * reason every shard meets alike.
  */
 export async function getTestDurations(
   params: GetTestDurationsParameters,
@@ -68,23 +119,54 @@ export async function getTestDurations(
     token: params.token,
     project: params.project,
   });
-  const parallel = getSharedParallel(config, params.shard);
-  if (!parallel) {
-    throw new Error(
+  if (!config.parallelNonce) {
+    throw new TestDurationsUnavailableError(
       "Missing Argos parallel nonce. Set ARGOS_PARALLEL_NONCE to a value unique to the CI run and shared by its shards.",
     );
   }
-  const authToken = await resolveArgosToken(config);
+  const parallel = getSharedParallel(config, params.shard);
+  if (!parallel) {
+    throw new TestDurationsUnavailableError(
+      `ARGOS_PARALLEL_TOTAL is ${config.parallelTotal}: Argos counts a single shard, with nothing to balance.`,
+    );
+  }
+  let authToken: string;
+  try {
+    authToken = await resolveArgosToken(config);
+  } catch (error) {
+    if (error instanceof MissingArgosTokenError) {
+      throw new TestDurationsUnavailableError(error.message);
+    }
+    throw error;
+  }
   const apiClient = createClient({ baseUrl: config.apiBaseUrl, authToken });
   debug("Getting test durations", { kind: params.kind, parallel });
-  const response = await apiClient.POST("/test-runs/durations", {
-    body: {
-      ...getTestRunBody(config, params),
-      parallel: { nonce: parallel.nonce, total: parallel.total },
-      kind: params.kind,
-    },
-  });
+  const signal = AbortSignal.timeout(DURATIONS_TIMEOUT);
+  let response;
+  try {
+    response = await apiClient.POST("/test-runs/durations", {
+      body: {
+        ...getTestRunBody(config, params),
+        parallel: { nonce: parallel.nonce, total: parallel.total },
+        kind: params.kind,
+      },
+      signal,
+    });
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(
+        `Argos did not answer within ${DURATIONS_TIMEOUT / 1000} seconds`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   if (response.error) {
+    if (checkIsRequestRefused(response.response.status)) {
+      throw new TestDurationsUnavailableError(
+        formatAPIError(response.error, response.response),
+      );
+    }
     throwAPIError(response.error, response.response);
   }
   return response.data.durations;
@@ -122,11 +204,16 @@ export function planShards<T extends ShardUnit>(input: {
     let unknown = 0;
     for (const key of unit.keys) {
       const duration = input.durations[key];
-      if (duration === undefined) {
-        unknown += 1;
-      } else {
+      // Anything but a duration counts as unknown, not as a number to add.
+      if (
+        typeof duration === "number" &&
+        Number.isFinite(duration) &&
+        duration >= 0
+      ) {
         sum += duration;
         known.push(duration);
+      } else {
+        unknown += 1;
       }
     }
     return { unit, sum, unknown };
@@ -170,13 +257,23 @@ export function warnNotBalanced(runner: string, reason: string) {
   );
 }
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * The units of this shard by Argos durations, with {@link planShards}.
  *
- * Resolves `null` when the runner shards the tests itself: Argos can't be
- * reached, sends no durations, or knows none of the units. It then warns once.
- * A shard left without units, when there are fewer than shards, resolves an
- * empty list and warns: it runs nothing, as with the runner's own sharding.
+ * Resolves `null` when the runner shards the tests itself, after one warning.
+ * Only on what every shard meets alike, so that they all do: Argos sends no
+ * durations, knows none of the units, or can't send durations for a
+ * {@link TestDurationsUnavailableError}. A shard left without units, when
+ * there are fewer than shards, resolves an empty list and warns: it runs
+ * nothing, as with the runner's own sharding.
+ *
+ * Throws when it can't get durations for another reason, such as a network
+ * error: other shards may have got them and balanced, so this one sharding
+ * the tests itself would run some twice and skip others.
  */
 export async function planShard<T extends ShardUnit>(input: {
   /** The test runner, as the warnings name it. */
@@ -184,18 +281,21 @@ export async function planShard<T extends ShardUnit>(input: {
   shard: TestRunShard;
   getDurations: () => Promise<TestDurations | null>;
   /** Only called once Argos sends durations. */
-  getUnits: () => T[];
+  getUnits: () => T[] | Promise<T[]>;
 }): Promise<T[] | null> {
   const { runner, shard } = input;
   let durations: TestDurations | null;
   try {
     durations = await input.getDurations();
   } catch (error) {
-    warnNotBalanced(
-      runner,
-      error instanceof Error ? error.message : String(error),
+    if (error instanceof TestDurationsUnavailableError) {
+      warnNotBalanced(runner, error.message);
+      return null;
+    }
+    throw new Error(
+      `Argos could not send the test durations (${getErrorMessage(error)}). Other shards may have balanced the tests, so this one can't shard them itself without running some twice and skipping others. Run the job again, or turn balancing off.`,
+      { cause: error },
     );
-    return null;
   }
   if (!durations) {
     warnNotBalanced(
@@ -204,8 +304,16 @@ export async function planShard<T extends ShardUnit>(input: {
     );
     return null;
   }
-  const units = input.getUnits();
-  const plan = planShards({ units, durations, total: shard.total });
+  let units: T[];
+  let plan: T[][] | null;
+  try {
+    units = await input.getUnits();
+    plan = planShards({ units, durations, total: shard.total });
+  } catch (error) {
+    // From the same tests and durations, every shard fails alike.
+    warnNotBalanced(runner, getErrorMessage(error));
+    return null;
+  }
   if (!plan) {
     warnNotBalanced(
       runner,
@@ -223,4 +331,52 @@ export async function planShard<T extends ShardUnit>(input: {
     `Balanced shard ${shard.index}/${shard.total}: ${kept.length} of ${units.length} groups`,
   );
   return kept;
+}
+
+/**
+ * The units of a reporter's shard, with {@link planShard}. The durations are
+ * those of the run the reporter's test reports go to, and the units are named
+ * from the repository root, as the reports name them.
+ */
+export async function planReporterShard<T extends ShardUnit>(input: {
+  /** The test runner, as the warnings name it. */
+  runner: string;
+  framework: string;
+  /** The reporter's options, which say where its test reports go. */
+  options: {
+    testReport?: TestReportOption;
+    apiBaseUrl?: string;
+    token?: string;
+    project?: string;
+  };
+  shard: TestRunShard;
+  kind: TestDurationKind;
+  /** Only called once Argos sends durations, with the repository root. */
+  getUnits: (root: string) => T[];
+}): Promise<T[] | null> {
+  const { options, shard } = input;
+  if (checkIsTestReportOff(options.testReport)) {
+    warnNotBalanced(
+      input.runner,
+      "the durations come from test reports, which are turned off.",
+    );
+    return null;
+  }
+  // Found while Argos answers.
+  const root = getTestReportRoot();
+  return planShard({
+    runner: input.runner,
+    shard,
+    getDurations: () =>
+      getTestDurations({
+        framework: input.framework,
+        name: getTestReportName(options.testReport),
+        shard,
+        kind: input.kind,
+        apiBaseUrl: options.apiBaseUrl,
+        token: options.token,
+        project: options.project,
+      }),
+    getUnits: async () => input.getUnits(await root),
+  });
 }

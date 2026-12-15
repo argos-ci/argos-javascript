@@ -6,14 +6,14 @@ import type {
 } from "@playwright/test/reporter";
 import {
   getTestCaseKey,
-  planShard,
+  getTestFileKey,
+  planReporterShard,
   warnNotBalanced,
-  type GetTestDurationsParameters,
   type ShardUnit,
   type TestDurationKind,
-  type TestDurations,
   type TestRunShard,
 } from "@argos-ci/core";
+import type { ArgosReporterOptions } from "./reporter";
 import { getTestIdentity, getTitlePath } from "./test-report";
 
 /**
@@ -51,6 +51,39 @@ export function getShard(config: FullConfig): TestRunShard | null {
 }
 
 /**
+ * The setup and teardown projects of the run, which Playwright runs in full on
+ * every shard: those the run's projects depend on, directly or not. Found from
+ * the projects in the run, as Playwright does: a project the config makes a
+ * dependency of one left out of the run (by `--project`, or having no tests)
+ * is sharded like the others.
+ */
+function getDependencyProjects(config: FullConfig, suite: Suite): Set<string> {
+  const projects = new Map(
+    config.projects.map((project) => [project.name, project]),
+  );
+  const dependencies = new Set<string>();
+  const visit = (name: string) => {
+    const project = projects.get(name);
+    if (!project) {
+      return;
+    }
+    for (const dependency of [
+      ...project.dependencies,
+      ...(project.teardown ? [project.teardown] : []),
+    ]) {
+      if (!dependencies.has(dependency)) {
+        dependencies.add(dependency);
+        visit(dependency);
+      }
+    }
+  };
+  for (const project of suite.suites) {
+    visit(project.title);
+  }
+  return dependencies;
+}
+
+/**
  * Split a suite's tests into groups that can run in different shards: single
  * tests, except where a suite runs its tests in order in one worker.
  */
@@ -85,7 +118,7 @@ function getUnit(group: Group, kind: TestDurationKind, root: string): Unit {
     ]),
     keys:
       kind === "file"
-        ? [getTestCaseKey({ variant, filePath, titlePath: [] })]
+        ? [getTestFileKey({ variant, filePath })]
         : identities.map(getTestCaseKey),
   };
 }
@@ -105,21 +138,16 @@ export async function balanceShard(input: {
   /** From Playwright 1.65, which has `mode`. */
   testRun: TestRun;
   shard: TestRunShard;
-  /** The repository root, what file paths are relative to. */
-  root: string;
-  getDurations: (
-    request: Pick<GetTestDurationsParameters, "kind" | "shard">,
-  ) => Promise<TestDurations | null>;
+  /** Where the test reports go, which the durations come from. */
+  options: Pick<
+    ArgosReporterOptions,
+    "testReport" | "apiBaseUrl" | "token" | "project"
+  >;
 }): Promise<boolean> {
   const { config, suite, testRun, shard } = input;
-  const readonlyProjects = new Set(
-    config.projects.flatMap((project) => [
-      ...project.dependencies,
-      ...(project.teardown ? [project.teardown] : []),
-    ]),
-  );
+  const dependencies = getDependencyProjects(config, suite);
   const groups = suite.suites
-    .filter((project) => !readonlyProjects.has(project.title))
+    .filter((project) => !dependencies.has(project.title))
     .flatMap((project) => getGroups(project, testRun))
     .filter((group) => group.tests.length > 0);
   if (groups.length === 0) {
@@ -133,17 +161,30 @@ export async function balanceShard(input: {
     ? "file"
     : "test";
 
-  const kept = await planShard({
+  const kept = await planReporterShard({
     runner: "Playwright",
+    framework: "playwright",
+    options: input.options,
     shard,
-    getDurations: () => input.getDurations({ kind, shard }),
-    getUnits: () => groups.map((group) => getUnit(group, kind, input.root)),
+    kind,
+    getUnits: (root) => groups.map((group) => getUnit(group, kind, root)),
   });
   if (!kept) {
     return false;
   }
+  try {
+    testRun.skipSharding();
+  } catch (error) {
+    // Another reporter shards the tests: it does on every shard.
+    warnNotBalanced(
+      "Playwright",
+      error instanceof Error ? error.message : String(error),
+    );
+    return false;
+  }
+  // Excluding only part of the others' tests would leave this shard running
+  // them: an error here fails the run.
   const keptTargets = new Set(kept.map((unit) => unit.target));
-  testRun.skipSharding();
   for (const { target } of groups) {
     if (!keptTargets.has(target)) {
       testRun.exclude(target);

@@ -5,7 +5,32 @@ import type {
   TestCase,
   TestRun,
 } from "@playwright/test/reporter";
-import { getTestCaseKey, type TestDurations } from "@argos-ci/core";
+import type * as ArgosCore from "@argos-ci/core";
+import {
+  getTestCaseKey,
+  getTestFileKey,
+  TestDurationsUnavailableError,
+  type TestDurations,
+} from "@argos-ci/core";
+
+const { getDurations } = vi.hoisted(() => ({
+  getDurations: vi.fn<(request: object) => Promise<TestDurations | null>>(),
+}));
+// Argos sends the test's durations, and the repository is at `/repo`: the
+// shard is planned with the real helpers.
+vi.mock("@argos-ci/core", async (importOriginal) => {
+  const core = await importOriginal<typeof ArgosCore>();
+  return {
+    ...core,
+    planReporterShard: (input: Parameters<typeof core.planReporterShard>[0]) =>
+      core.planShard({
+        ...input,
+        getDurations: () => getDurations(input),
+        getUnits: () => input.getUnits("/repo"),
+      }),
+  };
+});
+
 import { balanceShard } from "./balancing";
 
 type Mode = "parallel" | "serial" | "default";
@@ -118,18 +143,23 @@ function getExcluded(testRun: TestRun) {
 
 const testKey = (filePath: string, titlePath: string[]) =>
   getTestCaseKey({ variant: "main", filePath, titlePath });
-const fileKey = (filePath: string) => testKey(filePath, []);
+const fileKey = (filePath: string) =>
+  getTestFileKey({ variant: "main", filePath });
 
 function balance(input: {
   projects: Suite[];
   shard: { index: number; total: number };
   durations: () => Promise<TestDurations | null>;
+  /** The config's projects, `main` depending on `setup` by default. */
+  configProjects?: { name: string; dependencies: string[] }[];
+  testRun?: TestRun;
 }) {
-  const testRun = createTestRun();
-  const getDurations = vi.fn(input.durations);
+  const testRun = input.testRun ?? createTestRun();
+  getDurations.mockReset();
+  getDurations.mockImplementation(input.durations);
   const balanced = balanceShard({
     config: {
-      projects: [
+      projects: input.configProjects ?? [
         { name: "setup", dependencies: [] },
         { name: "main", dependencies: ["setup"] },
       ],
@@ -137,10 +167,9 @@ function balance(input: {
     suite: { suites: input.projects } as unknown as Suite,
     testRun,
     shard: input.shard,
-    root,
-    getDurations,
+    options: { testReport: { name: "e2e" } },
   });
-  return { balanced, testRun, getDurations };
+  return { balanced, testRun };
 }
 
 describe("balanceShard", () => {
@@ -169,7 +198,7 @@ describe("balanceShard", () => {
   }
 
   it("keeps the files the shard gets by duration, setup aside", async () => {
-    const { balanced, testRun, getDurations } = balance({
+    const { balanced, testRun } = balance({
       projects: createFiles(),
       shard: { index: 2, total: 2 },
       durations: async () => ({
@@ -180,10 +209,14 @@ describe("balanceShard", () => {
       }),
     });
     await expect(balanced).resolves.toBe(true);
-    expect(getDurations).toHaveBeenCalledWith({
-      kind: "file",
-      shard: { index: 2, total: 2 },
-    });
+    expect(getDurations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        framework: "playwright",
+        options: { testReport: { name: "e2e" } },
+        shard: { index: 2, total: 2 },
+        kind: "file",
+      }),
+    );
     expect(testRun.skipSharding).toHaveBeenCalledTimes(1);
     // Shard 1 gets `a` then `d`, shard 2 `b` then `c`.
     expect(getExcluded(testRun)).toEqual(["a.spec.ts", "d.spec.ts"]);
@@ -191,7 +224,7 @@ describe("balanceShard", () => {
   });
 
   it("splits parallel tests, keeping a serial block and its tests together", async () => {
-    const { balanced, testRun, getDurations } = balance({
+    const { balanced, testRun } = balance({
       projects: [
         createProject(
           "main",
@@ -226,12 +259,37 @@ describe("balanceShard", () => {
     expect(getExcluded(testRun)).toEqual(["x.spec.ts › checkout"]);
   });
 
-  it("leaves sharding to Playwright when Argos can't balance it", async () => {
+  it("balances a project that only projects left out of the run depend on", async () => {
+    const { balanced, testRun } = balance({
+      // `checkout` depends on `main`, but isn't in the run.
+      configProjects: [
+        { name: "main", dependencies: [] },
+        { name: "checkout", dependencies: ["main"] },
+      ],
+      projects: [
+        createProject("main", {
+          "a.spec.ts": { specs: ["one"] },
+          "b.spec.ts": { specs: ["one"] },
+        }),
+      ],
+      shard: { index: 2, total: 2 },
+      durations: async () => ({
+        [fileKey("a.spec.ts")]: 1000,
+        [fileKey("b.spec.ts")]: 600,
+      }),
+    });
+    await expect(balanced).resolves.toBe(true);
+    expect(getExcluded(testRun)).toEqual(["a.spec.ts"]);
+  });
+
+  it("leaves sharding to Playwright when Argos can't send durations for the config", async () => {
     const { balanced, testRun } = balance({
       projects: createFiles(),
       shard: { index: 1, total: 2 },
       durations: async () => {
-        throw new Error("Internal Server Error (500)");
+        throw new TestDurationsUnavailableError(
+          "Missing Argos parallel nonce.",
+        );
       },
     });
     await expect(balanced).resolves.toBe(false);
@@ -240,8 +298,43 @@ describe("balanceShard", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining(
-        "Argos could not balance the shards, Playwright shards the tests itself: Internal Server Error (500)",
+        "Argos could not balance the shards, Playwright shards the tests itself: Missing Argos parallel nonce.",
       ),
+    );
+  });
+
+  it("fails the shard when Argos fails on it, as it may on it alone", async () => {
+    const { balanced, testRun } = balance({
+      projects: createFiles(),
+      shard: { index: 1, total: 2 },
+      durations: async () => {
+        throw new Error("Internal Server Error (500)");
+      },
+    });
+    await expect(balanced).rejects.toThrow(
+      "Argos could not send the test durations",
+    );
+    expect(testRun.skipSharding).not.toHaveBeenCalled();
+    expect(testRun.exclude).not.toHaveBeenCalled();
+  });
+
+  it("leaves sharding to the reporter that already shards", async () => {
+    const testRun = createTestRun();
+    vi.mocked(testRun.skipSharding).mockImplementation(() => {
+      throw new Error(
+        "Multiple reporters called 'skipSharding'. Only one reporter may handle sharding.",
+      );
+    });
+    const { balanced } = balance({
+      projects: createFiles(),
+      shard: { index: 1, total: 2 },
+      durations: async () => ({ [fileKey("a.spec.ts")]: 1000 }),
+      testRun,
+    });
+    await expect(balanced).resolves.toBe(false);
+    expect(testRun.exclude).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Multiple reporters called 'skipSharding'."),
     );
   });
 
