@@ -20,6 +20,8 @@ export type ScreenshotMetadata = {
   colorScheme?: ("light" | "dark") | null;
   /** @description The media type when the screenshot was taken */
   mediaType?: ("screen" | "print") | null;
+  /** @description The language of the page when the screenshot was taken, as a BCP 47 language tag */
+  locale?: string | null;
   /** @description Tags associated with the screenshot */
   tags?: string[];
   test?:

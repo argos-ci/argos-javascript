@@ -1,4 +1,5 @@
 import { getDocumentMetrics } from "./document";
+import { getLocale } from "./locale";
 import { getColorScheme, getMediaType } from "./media";
 import {
   beforeAll,
@@ -22,6 +23,7 @@ const ArgosGlobal = {
   getWaitFailureExplanations,
   getColorScheme: () => getColorScheme(),
   getMediaType: () => getMediaType(),
+  getLocale: () => getLocale(),
   getDocumentMetrics,
 };
 

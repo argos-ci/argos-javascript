@@ -109,6 +109,13 @@ type ArgosScreenshotOptions = Partial<
   tag?: string | string[];
 
   /**
+   * Language of the page, as a BCP 47 language tag (`"en"`, `"fr-CH"`).
+   * Argos lets you filter screenshots by language.
+   * @default The `lang` attribute of the page's `<html>` element.
+   */
+  locale?: string;
+
+  /**
    * Description of the screenshot, shown next to it when reviewing the build
    * in Argos.
    */
@@ -297,6 +304,7 @@ Cypress.Commands.add(
       argosCSS: _argosCSS,
       tag,
       description,
+      locale: localeOption,
       baseName,
       blackout,
       onAfterScreenshot,
@@ -369,6 +377,9 @@ Cypress.Commands.add(
         const colorScheme = (
           (window as any).__ARGOS__ as ArgosGlobal
         ).getColorScheme();
+        const locale =
+          localeOption ??
+          ((window as any).__ARGOS__ as ArgosGlobal).getLocale();
 
         const metadata: ScreenshotMetadata = {
           url: window.location.href,
@@ -378,6 +389,7 @@ Cypress.Commands.add(
           },
           colorScheme,
           mediaType,
+          locale,
           test: {
             title: Cypress.currentTest.title,
             titlePath: Cypress.currentTest.titlePath,
