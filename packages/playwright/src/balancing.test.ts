@@ -226,43 +226,24 @@ describe("balanceShard", () => {
     expect(getExcluded(testRun)).toEqual(["x.spec.ts › checkout"]);
   });
 
-  it.each([
-    {
-      reason: "Argos fails",
+  it("leaves sharding to Playwright when Argos can't balance it", async () => {
+    const { balanced, testRun } = balance({
+      projects: createFiles(),
+      shard: { index: 1, total: 2 },
       durations: async () => {
         throw new Error("Internal Server Error (500)");
       },
-      warning: "Internal Server Error (500)",
-    },
-    {
-      reason: "Argos sends no durations",
-      durations: async () => null,
-      warning: "Argos sent no test durations.",
-    },
-    {
-      reason: "Argos knows none of the tests",
-      durations: async () => ({ other: 100 }),
-      warning: "Argos has no durations for these tests yet.",
-    },
-  ])(
-    "leaves sharding to Playwright when $reason, with one warning",
-    async ({ durations, warning }) => {
-      const { balanced, testRun } = balance({
-        projects: createFiles(),
-        shard: { index: 1, total: 2 },
-        durations,
-      });
-      await expect(balanced).resolves.toBe(false);
-      expect(testRun.skipSharding).not.toHaveBeenCalled();
-      expect(testRun.exclude).not.toHaveBeenCalled();
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `Argos could not balance the shards, Playwright shards the tests itself: ${warning}`,
-        ),
-      );
-    },
-  );
+    });
+    await expect(balanced).resolves.toBe(false);
+    expect(testRun.skipSharding).not.toHaveBeenCalled();
+    expect(testRun.exclude).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Argos could not balance the shards, Playwright shards the tests itself: Internal Server Error (500)",
+      ),
+    );
+  });
 
   it("runs nothing in a shard left without tests, as Playwright does", async () => {
     const { balanced, testRun } = balance({

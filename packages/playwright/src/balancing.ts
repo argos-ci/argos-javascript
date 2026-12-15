@@ -4,17 +4,16 @@ import type {
   TestCase,
   TestRun,
 } from "@playwright/test/reporter";
-import chalk from "chalk";
 import {
   getTestCaseKey,
-  planShards,
+  planShard,
+  warnNotBalanced,
   type GetTestDurationsParameters,
   type ShardUnit,
   type TestDurationKind,
   type TestDurations,
   type TestRunShard,
 } from "@argos-ci/core";
-import { debug } from "./debug";
 import { getTestIdentity, getTitlePath } from "./test-report";
 
 /**
@@ -34,22 +33,13 @@ interface Group {
 type Unit = ShardUnit & { target: Suite | TestCase };
 
 /**
- * Print why the shards aren't balanced: once, as Playwright then shards the
- * tests itself.
- */
-function warnNotBalanced(reason: string) {
-  console.warn(
-    chalk.yellow(
-      `⚠️  Argos could not balance the shards, Playwright shards the tests itself: ${reason}`,
-    ),
-  );
-}
-
-/**
  * Print that balancing needs a newer Playwright.
  */
 export function warnBalancingUnsupported() {
-  warnNotBalanced(`it needs Playwright ${MIN_PLAYWRIGHT_VERSION} or later.`);
+  warnNotBalanced(
+    "Playwright",
+    `it needs Playwright ${MIN_PLAYWRIGHT_VERSION} or later.`,
+  );
 }
 
 /** The run's shard, when it has several to balance. */
@@ -143,45 +133,21 @@ export async function balanceShard(input: {
     ? "file"
     : "test";
 
-  let durations: TestDurations | null;
-  try {
-    durations = await input.getDurations({ kind, shard });
-  } catch (error) {
-    warnNotBalanced(error instanceof Error ? error.message : String(error));
+  const kept = await planShard({
+    runner: "Playwright",
+    shard,
+    getDurations: () => input.getDurations({ kind, shard }),
+    getUnits: () => groups.map((group) => getUnit(group, kind, input.root)),
+  });
+  if (!kept) {
     return false;
   }
-  if (!durations) {
-    warnNotBalanced(
-      "Argos sent no test durations. It sends none to tokenless authentication.",
-    );
-    return false;
-  }
-  const units = groups.map((group) => getUnit(group, kind, input.root));
-  const plan = planShards({ units, durations, total: shard.total });
-  if (!plan) {
-    warnNotBalanced(
-      "Argos has no durations for these tests yet. It reads the test reports uploaded from CI over the 14 days before the run.",
-    );
-    return false;
-  }
-
-  const kept = new Set(plan[shard.index - 1]);
-  if (kept.size === 0) {
-    // As with Playwright's own sharding, the shard runs nothing and passes.
-    console.warn(
-      chalk.yellow(
-        `⚠️  Argos gave shard ${shard.index}/${shard.total} no tests: there are ${units.length} groups of tests that can run apart. Use fewer shards.`,
-      ),
-    );
-  }
+  const keptTargets = new Set(kept.map((unit) => unit.target));
   testRun.skipSharding();
-  for (const unit of units) {
-    if (!kept.has(unit)) {
-      testRun.exclude(unit.target);
+  for (const { target } of groups) {
+    if (!keptTargets.has(target)) {
+      testRun.exclude(target);
     }
   }
-  debug(
-    `Balanced shard ${shard.index}/${shard.total} by ${kind} durations: ${kept.size} of ${units.length} groups`,
-  );
   return true;
 }

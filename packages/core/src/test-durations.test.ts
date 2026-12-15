@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import {
   getTestCaseKey,
   getTestDurations,
+  planShard,
   planShards,
   type ShardUnit,
 } from "./test-durations";
@@ -79,6 +80,92 @@ describe("planShards", () => {
         total: 2,
       }),
     ).toBeNull();
+  });
+});
+
+describe("planShard", () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  const units = ["a", "b", "c"].map((id) => ({ id, keys: [id] }));
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function plan(input: {
+    shard: { index: number; total: number };
+    getDurations: () => Promise<Record<string, number> | null>;
+  }) {
+    const getUnits = vi.fn(() => units);
+    return {
+      kept: planShard({ runner: "Vitest", ...input, getUnits }),
+      getUnits,
+    };
+  }
+
+  it("resolves the units of this shard", async () => {
+    const { kept } = plan({
+      shard: { index: 2, total: 2 },
+      getDurations: async () => ({ a: 300, b: 200, c: 100 }),
+    });
+    // Shard 1 gets `a`, shard 2 `b` then `c`.
+    await expect(kept).resolves.toEqual([units[1], units[2]]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      reason: "Argos fails",
+      getDurations: async () => {
+        throw new Error("Internal Server Error (500)");
+      },
+      warning: "Internal Server Error (500)",
+    },
+    {
+      reason: "Argos sends no durations",
+      getDurations: async () => null,
+      warning: "Argos sent no test durations.",
+    },
+    {
+      reason: "Argos knows none of the units",
+      getDurations: async () => ({ other: 100 }),
+      warning: "Argos has no durations for these tests yet.",
+    },
+  ])(
+    "leaves sharding to the runner when $reason, with one warning",
+    async ({ getDurations, warning }) => {
+      const { kept } = plan({ shard: { index: 1, total: 2 }, getDurations });
+      await expect(kept).resolves.toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `⚠️ Argos could not balance the shards, Vitest shards the tests itself: ${warning}`,
+        ),
+      );
+    },
+  );
+
+  it("builds no units when Argos sends no durations", async () => {
+    const { kept, getUnits } = plan({
+      shard: { index: 1, total: 2 },
+      getDurations: async () => null,
+    });
+    await kept;
+    expect(getUnits).not.toHaveBeenCalled();
+  });
+
+  it("warns a shard left without units, which runs nothing", async () => {
+    const { kept } = plan({
+      shard: { index: 4, total: 4 },
+      getDurations: async () => ({ a: 100 }),
+    });
+    await expect(kept).resolves.toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "⚠️ Argos gave shard 4/4 no tests: there are 3 groups of tests that can run apart. Use fewer shards.",
+    );
   });
 });
 
