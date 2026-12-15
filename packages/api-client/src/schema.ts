@@ -790,6 +790,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/test-runs/durations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get test durations
+         * @description Get the expected duration of each file or test of a project, to split a run's shards by duration.
+         *
+         *     Send the `name` and `parallel.nonce` of the shards' test reports: the first request or report creates the run. Every shard reads the full days before the day it was created, which no longer change, so all shards get the same durations and compute the same split.
+         *
+         *     Argos doesn't serve durations to tokenless authentication: they name the tests of a project that may be private.
+         */
+        post: operations["getTestDurations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/builds/finalize": {
         parameters: {
             query?: never;
@@ -2338,6 +2362,12 @@ export interface components {
                 colorScheme?: ("light" | "dark") | null;
                 /** @description The media type when the screenshot was taken */
                 mediaType?: ("screen" | "print") | null;
+                /**
+                 * @description The language of the page when the screenshot was taken, as a BCP 47 language tag
+                 * @example en
+                 * @example fr-CH
+                 */
+                locale?: string | null;
                 test?: {
                     /** @description The unique identifier of the test */
                     id?: string | null;
@@ -4091,6 +4121,12 @@ export interface components {
                     colorScheme?: ("light" | "dark") | null;
                     /** @description The media type when the screenshot was taken */
                     mediaType?: ("screen" | "print") | null;
+                    /**
+                     * @description The language of the page when the screenshot was taken, as a BCP 47 language tag
+                     * @example en
+                     * @example fr-CH
+                     */
+                    locale?: string | null;
                     test?: {
                         /** @description The unique identifier of the test */
                         id?: string | null;
@@ -4209,6 +4245,12 @@ export interface components {
                     colorScheme?: ("light" | "dark") | null;
                     /** @description The media type when the screenshot was taken */
                     mediaType?: ("screen" | "print") | null;
+                    /**
+                     * @description The language of the page when the screenshot was taken, as a BCP 47 language tag
+                     * @example en
+                     * @example fr-CH
+                     */
+                    locale?: string | null;
                     test?: {
                         /** @description The unique identifier of the test */
                         id?: string | null;
@@ -8767,6 +8809,113 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTestDurations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Project to act on, as `owner/project`. Required when the project API key is linked to several projects, ignored when it is linked to only one. */
+                    project?: string | null;
+                    /** @description The name of the test suite, so two suites of one CI run make two runs. Defaults to `framework`. */
+                    name?: string | null;
+                    /** @description The test runner, such as `playwright` or `vitest` */
+                    framework: string;
+                    /** @description The commit the tests ran on */
+                    commit: components["schemas"]["GitCommitSha"];
+                    /** @description The branch the tests ran on */
+                    branch: components["schemas"]["GitBranch"];
+                    /** @description The pull request number */
+                    prNumber?: number | null;
+                    /** @description The head commit of the pull request */
+                    prHeadCommit?: components["schemas"]["GitCommitSha"] | null;
+                    /** @description The CI provider being used */
+                    ciProvider?: string | null;
+                    /** @description The ID of the CI run */
+                    runId?: string | null;
+                    /** @description The attempt number of the CI run */
+                    runAttempt?: number | null;
+                    parallel: {
+                        /** @description The `parallel.nonce` the shards send with their test reports: shared by every shard of the run, and unique to it. */
+                        nonce: string;
+                        /** @description How many shards the run has */
+                        total: number;
+                    };
+                    /**
+                     * @description `file` for the duration of each file, `test` for each test, as Playwright's `fullyParallel` needs. Defaults to `file`.
+                     * @default file
+                     * @enum {string}
+                     */
+                    kind?: "file" | "test";
+                };
+            };
+        };
+        responses: {
+            /** @description Test durations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The expected duration of each file or test in milliseconds, keyed by the hex SHA-256 of `JSON.stringify([variant, file, titlePath])`, as test reports name them (`variant` is null without one, a file's `titlePath` is empty). It is the mean of the runs that passed on their first attempt over the 14 full days before the day the run was created. A test missing from it has no such run: count it as the median. `null` when Argos doesn't serve durations: keep the runner's own sharding. */
+                        durations: {
+                            [key: string]: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
