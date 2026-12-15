@@ -159,3 +159,68 @@ export function planShards<T extends ShardUnit>(input: {
   }
   return shards.map((shard) => shard.units);
 }
+
+/**
+ * Print why the shards aren't balanced: the runner then shards the tests
+ * itself.
+ */
+export function warnNotBalanced(runner: string, reason: string) {
+  console.warn(
+    `⚠️ Argos could not balance the shards, ${runner} shards the tests itself: ${reason}`,
+  );
+}
+
+/**
+ * The units of this shard by Argos durations, with {@link planShards}.
+ *
+ * Resolves `null` when the runner shards the tests itself: Argos can't be
+ * reached, sends no durations, or knows none of the units. It then warns once.
+ * A shard left without units, when there are fewer than shards, resolves an
+ * empty list and warns: it runs nothing, as with the runner's own sharding.
+ */
+export async function planShard<T extends ShardUnit>(input: {
+  /** The test runner, as the warnings name it. */
+  runner: string;
+  shard: TestRunShard;
+  getDurations: () => Promise<TestDurations | null>;
+  /** Only called once Argos sends durations. */
+  getUnits: () => T[];
+}): Promise<T[] | null> {
+  const { runner, shard } = input;
+  let durations: TestDurations | null;
+  try {
+    durations = await input.getDurations();
+  } catch (error) {
+    warnNotBalanced(
+      runner,
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }
+  if (!durations) {
+    warnNotBalanced(
+      runner,
+      "Argos sent no test durations. It sends none to tokenless authentication.",
+    );
+    return null;
+  }
+  const units = input.getUnits();
+  const plan = planShards({ units, durations, total: shard.total });
+  if (!plan) {
+    warnNotBalanced(
+      runner,
+      "Argos has no durations for these tests yet. It reads the test reports uploaded from CI over the 14 days before the run.",
+    );
+    return null;
+  }
+  const kept = plan[shard.index - 1] ?? [];
+  if (kept.length === 0) {
+    console.warn(
+      `⚠️ Argos gave shard ${shard.index}/${shard.total} no tests: there are ${units.length} groups of tests that can run apart. Use fewer shards.`,
+    );
+  }
+  debug(
+    `Balanced shard ${shard.index}/${shard.total}: ${kept.length} of ${units.length} groups`,
+  );
+  return kept;
+}
