@@ -28,6 +28,9 @@ const MAX_TRACE_LENGTH = 16_000;
 /** Largest report Argos reads, before gzip. */
 const MAX_REPORT_BYTES = 200 * 1024 * 1024;
 
+/** Most tests a report Argos reads may list. */
+const MAX_REPORT_TESTS = 100_000;
+
 export type TestReport = ArgosAPISchema.components["schemas"]["TestReport"];
 
 export type CtrfStatus = "passed" | "failed" | "skipped" | "pending" | "other";
@@ -264,6 +267,11 @@ async function uploadTestReportWithConfig(
   const authToken = await resolveArgosToken(config);
   const apiClient = createClient({ baseUrl: config.apiBaseUrl, authToken });
 
+  if (params.report.results.tests.length > MAX_REPORT_TESTS) {
+    throw new Error(
+      `The test report lists over ${MAX_REPORT_TESTS.toLocaleString("en-US")} tests, more than Argos reads. Split the run into shards.`,
+    );
+  }
   const json = JSON.stringify(params.report);
   if (Buffer.byteLength(json) > MAX_REPORT_BYTES) {
     throw new Error(
