@@ -10,6 +10,19 @@ import type { Config } from "./config";
 import { debug, maskToken } from "./debug";
 
 /**
+ * Argos has no token to authenticate with: none is set, and GitHub Actions
+ * can't exchange one.
+ */
+export class MissingArgosTokenError extends Error {
+  constructor() {
+    super(
+      "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+    );
+    this.name = "MissingArgosTokenError";
+  }
+}
+
+/**
  * Resolve the Argos authentication token.
  * Priority: ARGOS_TOKEN > GitHub Actions OIDC > GitHub Actions tokenless exchange.
  */
@@ -44,7 +57,5 @@ export async function resolveArgosToken(config: Config): Promise<string> {
     return token;
   }
 
-  throw new Error(
-    "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
-  );
+  throw new MissingArgosTokenError();
 }

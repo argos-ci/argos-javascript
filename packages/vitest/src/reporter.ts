@@ -1,4 +1,5 @@
 import {
+  getBuildParallel,
   readConfig,
   upload,
   uploadReporterTestReport,
@@ -7,39 +8,28 @@ import {
 // `Reporter` also lives in `vitest/reporters`, but that entry point is gone in
 // Vitest 5; `vitest/node` re-exports it in both 4 and 5.
 import type { Reporter, TestModule, Vitest } from "vitest/node";
+import { checkIsBalanced } from "./balancing";
 import type { ArgosReporterConfig } from "./options";
 import { createVitestTestReport } from "./test-report";
 
 export type { ArgosReporterConfig };
 
 /**
- * Derive the Argos parallel configuration from Vitest's shard settings, matching
- * the Playwright reporter.
- *
- * Vitest's `--shard=<index>/<count>` populates `config.shard` as
- * `{ index, count }` (the `index` is 1-based, like the Argos `parallel.index`).
- * When sharding is active, Argos still needs `ARGOS_PARALLEL_NONCE` to group the
- * shards into a single build; the total and index default to the shard values
- * but can be overridden via `ARGOS_PARALLEL_TOTAL` / `ARGOS_PARALLEL_INDEX`.
+ * The Argos parallel settings of `vitest --shard=<index>/<count>`, so users
+ * only need `ARGOS_PARALLEL_NONCE` (see `getBuildParallel`).
  */
 async function getParallelFromConfig(config: {
   shard?: { index: number; count: number } | undefined;
 }): Promise<UploadParameters["parallel"] | null> {
   const { shard } = config;
-  if (!shard || shard.count === 1) {
+  if (!shard || shard.count <= 1) {
     return null;
   }
-  const argosConfig = await readConfig();
-  if (!argosConfig.parallelNonce) {
-    throw new Error(
-      "Vitest shard mode detected. Please specify the ARGOS_PARALLEL_NONCE environment variable. Read https://argos-ci.com/docs/parallel-testing",
-    );
-  }
-  return {
-    total: argosConfig.parallelTotal ?? shard.count,
-    nonce: argosConfig.parallelNonce,
-    index: argosConfig.parallelIndex ?? shard.index,
-  };
+  return getBuildParallel(
+    await readConfig(),
+    { index: shard.index, total: shard.count },
+    "Vitest",
+  );
 }
 
 /**
@@ -49,8 +39,6 @@ export class ArgosReporter implements Reporter {
   vitest!: Vitest;
   config: ArgosReporterConfig;
   startTime = Date.now();
-  /** Whether this shard runs the files Argos durations gave it. */
-  balanced = false;
 
   constructor(config: ArgosReporterConfig) {
     this.config = config;
@@ -83,7 +71,7 @@ export class ArgosReporter implements Reporter {
           start: this.startTime,
           stop,
           root,
-          balanced: this.balanced,
+          balanced: checkIsBalanced(this.vitest),
         }),
       apiBaseUrl: this.config.apiBaseUrl,
       token: this.config.token,

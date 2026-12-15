@@ -24,6 +24,7 @@ function attempt(
 function testCase(input: {
   name: string;
   state: "passed" | "failed" | "skipped" | "pending";
+  repeats?: number;
   attempts?: Attempt[];
   diagnostic?: Partial<ReturnType<TestCase["diagnostic"]>>;
 }): TestCase {
@@ -36,6 +37,7 @@ function testCase(input: {
       name: "math",
       parent: { type: "suite", name: "numbers", parent: module },
     },
+    options: { repeats: input.repeats },
     result: () => ({ state: input.state, errors: undefined }),
     attempts: () => input.attempts ?? [],
     diagnostic: () =>
@@ -155,8 +157,9 @@ describe("createVitestTestReport", () => {
   it("keeps skipped tests and leaves out unfinished ones, but counts them as planned", () => {
     const report = createReport(
       [
-        testCase({ name: "skipped", state: "skipped" }),
-        testCase({ name: "pending", state: "pending" }),
+        testCase({ name: "skipped", state: "skipped", repeats: 2 }),
+        // It would have listed an execution per repeat.
+        testCase({ name: "pending", state: "pending", repeats: 2 }),
       ],
       true,
     );
@@ -165,7 +168,7 @@ describe("createVitestTestReport", () => {
     ]);
     expect(report.results.extra?.argos).toMatchObject({
       balanced: true,
-      plannedTests: 2,
+      plannedTests: 4,
     });
   });
 

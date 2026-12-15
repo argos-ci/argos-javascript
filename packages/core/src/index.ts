@@ -17,3 +17,4 @@ export {
 } from "@argos-ci/util";
 export * from "./test-report";
 export * from "./test-durations";
+export { getBuildParallel } from "./test-run";

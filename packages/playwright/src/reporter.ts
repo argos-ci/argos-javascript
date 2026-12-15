@@ -9,9 +9,7 @@ import type {
 } from "@playwright/test/reporter";
 import chalk from "chalk";
 import {
-  getTestDurations,
-  getTestReportName,
-  getTestReportRoot,
+  getBuildParallel,
   readConfig,
   upload,
   uploadReporterTestReport,
@@ -90,9 +88,12 @@ export type ArgosReporterOptions<T extends string[] = string[]> = Omit<
   /**
    * Split `--shard` runs by how long each test takes instead of by count, so
    * the shards finish together. Durations come from the test reports Argos
-   * has, and every shard gets the same ones and computes the same split. When
-   * Argos can't be reached or has no durations, Playwright shards the tests
-   * itself. Requires Playwright 1.65 or later.
+   * has, and every shard gets the same ones and computes the same split, as
+   * does a job run again. When Argos has no durations, or can't send any for
+   * the config (no token, no parallel nonce, test reports turned off),
+   * Playwright shards the tests itself. When Argos can't be reached, the
+   * shard fails rather than run tests other shards may run too: run the job
+   * again. Requires Playwright 1.65 or later.
    * @default false
    */
   balancing?: boolean;
@@ -156,26 +157,18 @@ export function createArgosReporterOptions<T extends string[]>(
   return options;
 }
 
+/**
+ * The Argos parallel settings of `playwright test --shard=<current>/<total>`,
+ * so users only need `ARGOS_PARALLEL_NONCE` (see `getBuildParallel`).
+ */
 async function getParallelFromConfig(
   config: FullConfig,
 ): Promise<null | UploadParameters["parallel"]> {
-  if (!config.shard) {
+  const shard = getShard(config);
+  if (!shard) {
     return null;
   }
-  if (config.shard.total === 1) {
-    return null;
-  }
-  const argosConfig = await readConfig();
-  if (!argosConfig.parallelNonce) {
-    throw new Error(
-      "Playwright shard mode detected. Please specify ARGOS_PARALLEL_NONCE env variable. Read /parallel-testing",
-    );
-  }
-  return {
-    total: argosConfig.parallelTotal ?? config.shard.total,
-    nonce: argosConfig.parallelNonce,
-    index: argosConfig.parallelIndex ?? config.shard.current,
-  };
+  return getBuildParallel(await readConfig(), shard, "Playwright");
 }
 
 class ArgosReporter implements Reporter {
@@ -254,16 +247,7 @@ class ArgosReporter implements Reporter {
     this.balanced = await balanceShard({
       ...params,
       shard,
-      root: await getTestReportRoot(),
-      getDurations: (request) =>
-        getTestDurations({
-          ...request,
-          framework: "playwright",
-          name: getTestReportName(this.config.testReport),
-          apiBaseUrl: this.config.apiBaseUrl,
-          token: this.config.token,
-          project: this.config.project,
-        }),
+      options: this.config,
     });
   }
 

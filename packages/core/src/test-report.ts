@@ -395,6 +395,16 @@ function checkIsCi(config: Config): boolean {
 }
 
 /**
+ * Whether test reports are off: by the reporter's option, or by
+ * `ARGOS_TEST_REPORT=false`.
+ */
+export function checkIsTestReportOff(
+  option: TestReportOption | undefined,
+): boolean {
+  return option === false || process.env.ARGOS_TEST_REPORT === "false";
+}
+
+/**
  * Upload the test report of a reporter's run. Only from CI, where durations
  * are comparable, and never failing the run: a failure is a warning. Turned
  * off by the reporter's option or `ARGOS_TEST_REPORT=false`.
@@ -413,7 +423,7 @@ export async function uploadReporterTestReport(input: {
   project?: string;
 }): Promise<void> {
   const { option = true } = input;
-  if (option === false || process.env.ARGOS_TEST_REPORT === "false") {
+  if (checkIsTestReportOff(option)) {
     return;
   }
   try {

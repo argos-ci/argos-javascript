@@ -1,11 +1,7 @@
 import {
-  getTestCaseKey,
-  getTestDurations,
-  getTestReportName,
-  getTestReportRoot,
-  planShard,
+  getTestFileKey,
+  planReporterShard,
   warnNotBalanced,
-  type TestRunShard,
 } from "@argos-ci/core";
 import type {
   TestSequencer,
@@ -19,27 +15,66 @@ import { getFileIdentity } from "./test-report";
 /** The first Vitest that uploads test reports, which durations come from. */
 const MIN_VITEST_MAJOR = 4;
 
-/** What durations requests send, as the test reports do. */
-type BalancingOptions = Pick<
-  ArgosReporterConfig,
-  "testReport" | "apiBaseUrl" | "token" | "project"
->;
+/**
+ * The runs whose sequencer is set up, as the plugin's hook runs for every
+ * project, and whether their shard is balanced.
+ */
+const runs = new WeakMap<Vitest, { balanced: boolean }>();
 
-/** Called once the shard is planned, with whether it is balanced. */
-type OnPlanned = (balanced: boolean) => void;
+/** Whether the run's shard runs the files Argos durations gave it. */
+export function checkIsBalanced(vitest: Vitest): boolean {
+  return runs.get(vitest)?.balanced ?? false;
+}
 
 /**
- * A sequencer that shards by Argos file durations, around the one the config
- * sets: it sorts as that one does, and shards as it does when Argos can't
- * balance the shards.
+ * Keep the seed Vitest prints for a random order: it tells one from the
+ * configured sequencer, `RandomSequencer`, which the wrapper hides. Asked
+ * about the sequencer the config set instead.
  */
-function createBalancingSequencer(
-  Sequencer: TestSequencerConstructor,
-  shard: TestRunShard,
-  options: BalancingOptions,
-  onPlanned: OnPlanned,
-): TestSequencerConstructor {
-  return class ArgosBalancingSequencer implements TestSequencer {
+function keepSeed(vitest: Vitest, Sequencer: TestSequencerConstructor) {
+  if (typeof vitest.getSeed !== "function") {
+    return;
+  }
+  const getSeed = vitest.getSeed.bind(vitest);
+  vitest.getSeed = () => {
+    const { sequence } = vitest.config;
+    const wrapper = sequence.sequencer;
+    sequence.sequencer = Sequencer;
+    try {
+      return getSeed();
+    } finally {
+      sequence.sequencer = wrapper;
+    }
+  };
+}
+
+/**
+ * Shard a `--shard` run by how long each file takes in Argos, around the
+ * sequencer the config sets: it still sorts the files, and shards them when
+ * Argos can't. Each file, longest first, goes to the shard with the least
+ * work. Requires Vitest 4 or later.
+ */
+export function setupBalancing(
+  vitest: Vitest,
+  /** Where the test reports go, which the durations come from. */
+  options: Pick<
+    ArgosReporterConfig,
+    "testReport" | "apiBaseUrl" | "token" | "project"
+  >,
+) {
+  const { shard, sequence } = vitest.config;
+  if (!shard || shard.count <= 1 || runs.has(vitest)) {
+    return;
+  }
+  const run = { balanced: false };
+  runs.set(vitest, run);
+  if (Number(vitest.version.split(".")[0]) < MIN_VITEST_MAJOR) {
+    warnNotBalanced("Vitest", `it needs Vitest ${MIN_VITEST_MAJOR} or later.`);
+    return;
+  }
+  const runShard = { index: shard.index, total: shard.count };
+  const Sequencer = sequence.sequencer;
+  sequence.sequencer = class ArgosBalancingSequencer implements TestSequencer {
     sequencer: TestSequencer;
 
     constructor(ctx: Vitest) {
@@ -51,61 +86,25 @@ function createBalancingSequencer(
     }
 
     async shard(files: TestSpecification[]) {
-      const root = await getTestReportRoot();
-      const kept = await planShard({
+      // Nothing to balance, as with `passWithNoTests` and no file.
+      if (files.length === 0) {
+        return this.sequencer.shard(files);
+      }
+      const kept = await planReporterShard({
         runner: "Vitest",
-        shard,
-        getDurations: () =>
-          getTestDurations({
-            framework: "vitest",
-            name: getTestReportName(options.testReport),
-            shard,
-            kind: "file",
-            apiBaseUrl: options.apiBaseUrl,
-            token: options.token,
-            project: options.project,
-          }),
-        getUnits: () =>
+        framework: "vitest",
+        options,
+        shard: runShard,
+        kind: "file",
+        getUnits: (root) =>
           files.map((spec) => {
-            const key = getTestCaseKey({
-              ...getFileIdentity(spec, root),
-              titlePath: [],
-            });
+            const key = getTestFileKey(getFileIdentity(spec, root));
             return { spec, id: key, keys: [key] };
           }),
       });
-      onPlanned(kept !== null);
+      run.balanced = kept !== null;
       return kept ? kept.map((unit) => unit.spec) : this.sequencer.shard(files);
     }
   };
-}
-
-/** The runs whose sequencer is set up: the plugin's hook runs per project. */
-const setUp = new WeakSet<Vitest>();
-
-/**
- * Shard a `--shard` run by how long each file takes in Argos, around the
- * sequencer the config sets. Each file, longest first, goes to the shard with
- * the least work. Requires Vitest 4 or later.
- */
-export function setupBalancing(
-  vitest: Vitest,
-  options: BalancingOptions,
-  onPlanned: OnPlanned,
-) {
-  const { shard, sequence } = vitest.config;
-  if (!shard || shard.count <= 1 || setUp.has(vitest)) {
-    return;
-  }
-  setUp.add(vitest);
-  if (Number(vitest.version.split(".")[0]) < MIN_VITEST_MAJOR) {
-    warnNotBalanced("Vitest", `it needs Vitest ${MIN_VITEST_MAJOR} or later.`);
-    return;
-  }
-  sequence.sequencer = createBalancingSequencer(
-    sequence.sequencer,
-    { index: shard.index, total: shard.count },
-    options,
-    onPlanned,
-  );
+  keepSeed(vitest, Sequencer);
 }

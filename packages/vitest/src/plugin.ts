@@ -101,11 +101,7 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
       }
 
       if (balancing) {
-        setupBalancing(vitest, otherOptions, (balanced) => {
-          if (reporter) {
-            reporter.balanced = balanced;
-          }
-        });
+        setupBalancing(vitest, otherOptions);
       }
     },
     config() {

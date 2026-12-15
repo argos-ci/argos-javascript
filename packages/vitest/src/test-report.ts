@@ -6,21 +6,17 @@ import {
   type ArgosFileTiming,
   type CtrfReport,
   type CtrfTest,
+  type TestFileIdentity,
 } from "@argos-ci/core";
 
-/** A test file as Argos names it: its Vitest project and its path. */
-export interface FileIdentity {
-  filePath: string;
-  variant: string | null;
-}
-
 /**
- * The file of a test module, or of a specification to run, as Argos names it.
+ * The file of a test module, or of a specification to run, as Argos names it:
+ * its path and its Vitest project.
  */
 export function getFileIdentity(
   module: { moduleId: string; project: { name: string } },
   root: string,
-): FileIdentity {
+): TestFileIdentity {
   return {
     filePath: getTestReportFilePath(module.moduleId, root),
     variant: module.project.name || null,
@@ -43,7 +39,7 @@ function getSuiteTitles(test: TestCase): string[] {
  * retries. Vitest 5.1 times each attempt; before, only the whole test is
  * timed, so its attempts carry no duration.
  */
-function getTests(test: TestCase, file: FileIdentity): CtrfTest[] {
+function getTests(test: TestCase, file: TestFileIdentity): CtrfTest[] {
   const result = test.result();
   // Still pending at the end of the run: it never finished.
   if (result.state === "pending") {
@@ -136,6 +132,17 @@ function getTests(test: TestCase, file: FileIdentity): CtrfTest[] {
 }
 
 /**
+ * The executions a test that never finished would have listed, as
+ * {@link getTests} lists them: one per repeat where Vitest times each attempt,
+ * one before.
+ */
+function getUnfinishedExecutions(test: TestCase): number {
+  return typeof test.attempts === "function"
+    ? (test.options.repeats ?? 0) + 1
+    : 1;
+}
+
+/**
  * The CTRF report of a Vitest run: its tests, the time each file took,
  * environment, setup and imports included, and how the shard was planned.
  */
@@ -151,7 +158,8 @@ export function createVitestTestReport(input: {
 }): CtrfReport {
   const tests: CtrfTest[] = [];
   const files: ArgosFileTiming[] = [];
-  // Tests that never finished: the report leaves them out.
+  // The executions of the tests that never finished, which the report leaves
+  // out: counted as it would list them.
   let unfinished = 0;
   for (const module of input.modules) {
     const file = getFileIdentity(module, input.root);
@@ -169,7 +177,7 @@ export function createVitestTestReport(input: {
       const executions = getTests(test, file);
       tests.push(...executions);
       if (executions.length === 0) {
-        unfinished += 1;
+        unfinished += getUnfinishedExecutions(test);
       }
     }
   }
