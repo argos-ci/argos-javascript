@@ -49,6 +49,8 @@ export class ArgosReporter implements Reporter {
   vitest!: Vitest;
   config: ArgosReporterConfig;
   startTime = Date.now();
+  /** Whether this shard runs the files Argos durations gave it. */
+  balanced = false;
 
   constructor(config: ArgosReporterConfig) {
     this.config = config;
@@ -81,6 +83,7 @@ export class ArgosReporter implements Reporter {
           start: this.startTime,
           stop,
           root,
+          balanced: this.balanced,
         }),
       apiBaseUrl: this.config.apiBaseUrl,
       token: this.config.token,

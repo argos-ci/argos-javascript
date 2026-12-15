@@ -2,6 +2,7 @@ import type { Plugin } from "vitest/config";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setupBalancing } from "./balancing";
 import { createArgosScreenshotCommand } from "./command";
 import { createArgosSnapshotCommand } from "./snapshot-command";
 import { ArgosReporter } from "./reporter";
@@ -70,6 +71,7 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
   const {
     root: unresolvedRoot = "./snapshots",
     uploadToArgos,
+    balancing,
     ...otherOptions
   } = options ?? {};
   const root = resolve(cwd, unresolvedRoot);
@@ -96,6 +98,14 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
       // `browser.instances`: add the reporter once, or it uploads once each.
       if (reporter && !vitest.config.reporters.includes(reporter)) {
         vitest.config.reporters.push(reporter);
+      }
+
+      if (balancing) {
+        setupBalancing(vitest, otherOptions, (balanced) => {
+          if (reporter) {
+            reporter.balanced = balanced;
+          }
+        });
       }
     },
     config() {
