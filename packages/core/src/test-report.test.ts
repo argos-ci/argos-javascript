@@ -12,6 +12,7 @@ import {
   finalizeTestReportRequests,
 } from "../mocks/handlers/testReports";
 import { server, setupMockServer } from "../mocks/server";
+import { stubCi } from "../mocks/ci";
 
 setupMockServer();
 
@@ -42,15 +43,6 @@ const params = {
   token: "92d832e0d22ab113c8979d73a87a11130eaa24a9",
 };
 
-/** Run as a Buildkite build, the simplest CI to describe with variables. */
-function stubCi() {
-  vi.stubEnv("GITHUB_ACTIONS", "");
-  vi.stubEnv("BUILDKITE", "true");
-  vi.stubEnv("BUILDKITE_COMMIT", "f16f980bd17cccfa93a1ae7766727e67950773d0");
-  vi.stubEnv("BUILDKITE_BRANCH", "main");
-  vi.stubEnv("BUILDKITE_BUILD_ID", "build-1");
-}
-
 describe("createTestReport", () => {
   it("counts the tests in its summary", () => {
     expect(report).toMatchObject({
@@ -68,6 +60,21 @@ describe("createTestReport", () => {
         },
         extra: { argos: { files: [{ filePath: "src/math.test.ts" }] } },
       },
+    });
+  });
+
+  it("records how the shard was planned", () => {
+    const planned = createTestReport({
+      tool: { name: "playwright" },
+      generatedBy: "@argos-ci/playwright",
+      tests: [],
+      files: [],
+      plan: { balanced: true, plannedTests: 0 },
+      start: 1_000,
+      stop: 1_000,
+    });
+    expect(planned.results.extra).toEqual({
+      argos: { balanced: true, plannedTests: 0 },
     });
   });
 });

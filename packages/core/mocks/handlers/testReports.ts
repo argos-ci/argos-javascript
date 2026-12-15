@@ -50,3 +50,22 @@ export const finalizeTestReport = http.post<{ testReportId: string }>(
     );
   },
 );
+
+type GetTestDurationsRequestBody = Omit<
+  CreateTestReportRequestBody,
+  "parallel" | "report"
+> & {
+  parallel: { nonce: string; total: number };
+  kind?: "file" | "test";
+};
+
+/** Records the bodies of the durations requests the SDK sent. */
+export const getTestDurationsRequests: GetTestDurationsRequestBody[] = [];
+
+export const getTestDurations = http.post<never, GetTestDurationsRequestBody>(
+  "https://api.argos-ci.dev/test-runs/durations",
+  async ({ request }) => {
+    getTestDurationsRequests.push(await request.json());
+    return HttpResponse.json({ durations: { "file-key": 1200 } });
+  },
+);
