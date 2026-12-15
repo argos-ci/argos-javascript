@@ -761,7 +761,7 @@ export interface paths {
          *
          *     Shards sending the same `parallel.nonce` report to one run.
          *
-         *     When Argos doesn't accept test reports, it answers `accepted: false` and creates nothing: skip the upload.
+         *     When Argos doesn't accept test reports, it answers `accepted: false` and creates nothing: skip the upload. Argos doesn't accept them from tokenless authentication: anyone can use it while a public repository's workflow runs, and reports feed the project's test statistics.
          */
         post: operations["createTestReport"];
         delete?: never;
@@ -8607,9 +8607,9 @@ export interface operations {
                     runId?: string | null;
                     /** @description The attempt number of the CI run */
                     runAttempt?: number | null;
-                    /** @description Set when the run is split into shards, each uploading its own report */
+                    /** @description Set when the run is split into shards, each uploading its own report. Send it with a `total` of 1 and a nonce of the run's own to make a run of one shard safe to retry. */
                     parallel?: {
-                        /** @description Shared by every shard of the run, and unique to it: include the CI run attempt. */
+                        /** @description Shared by every shard of the run, and unique to it: include the CI run attempt. Creating a shard again with the same nonce returns it until it is finalized, so a request can be retried. */
                         nonce: string;
                         /** @description The shard this report comes from, starting at 1 */
                         index: number;
@@ -8626,7 +8626,7 @@ export interface operations {
                         specVersion: string;
                         /** @description The SHA-256 of the gzipped report */
                         sha256: components["schemas"]["Sha256Hash"];
-                        /** @description The size of the gzipped report in bytes, at most 50 MB. Argos accepts an upload of exactly this size. */
+                        /** @description The size of the gzipped report in bytes, at most 20 MB. Argos accepts an upload of exactly this size. */
                         size: number;
                     };
                 };

@@ -25,6 +25,9 @@ const MAX_MESSAGE_LENGTH = 4_000;
 /** Longest stack trace kept for a test, in characters. */
 const MAX_TRACE_LENGTH = 16_000;
 
+/** Largest report Argos reads, before gzip. */
+const MAX_REPORT_BYTES = 200 * 1024 * 1024;
+
 export type TestReport = ArgosAPISchema.components["schemas"]["TestReport"];
 
 export type CtrfStatus = "passed" | "failed" | "skipped" | "pending" | "other";
@@ -232,22 +235,26 @@ export interface UploadTestReportParameters {
   project?: string;
 }
 
+/**
+ * The run the report goes to. A run of one shard gets a nonce of its own: the
+ * API client retries a request whose response it lost with the same body, and
+ * Argos then hands back the run it created instead of making a second one.
+ */
 function getParallel(
   config: Config,
   shard: UploadTestReportParameters["shard"],
-): { nonce: string; index: number; total: number } | null {
-  if (!shard || !config.parallelNonce) {
-    return null;
+): { nonce: string; index: number; total: number } {
+  if (shard && config.parallelNonce) {
+    const total = config.parallelTotal ?? shard.total;
+    if (total > 1) {
+      return {
+        nonce: config.parallelNonce,
+        index: config.parallelIndex ?? shard.index,
+        total,
+      };
+    }
   }
-  const total = config.parallelTotal ?? shard.total;
-  if (total <= 1) {
-    return null;
-  }
-  return {
-    nonce: config.parallelNonce,
-    index: config.parallelIndex ?? shard.index,
-    total,
-  };
+  return { nonce: randomUUID(), index: 1, total: 1 };
 }
 
 async function uploadTestReportWithConfig(
@@ -257,7 +264,13 @@ async function uploadTestReportWithConfig(
   const authToken = await resolveArgosToken(config);
   const apiClient = createClient({ baseUrl: config.apiBaseUrl, authToken });
 
-  const gzipped = await gzipAsync(JSON.stringify(params.report));
+  const json = JSON.stringify(params.report);
+  if (Buffer.byteLength(json) > MAX_REPORT_BYTES) {
+    throw new Error(
+      `The test report is over ${MAX_REPORT_BYTES / 1024 / 1024} MB, more than Argos reads. Split the run into shards.`,
+    );
+  }
+  const gzipped = await gzipAsync(json);
   const sha256 = createHash("sha256").update(gzipped).digest("hex");
   const size = gzipped.length;
   const directory = await createTemporaryDirectory();
