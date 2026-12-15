@@ -8,6 +8,25 @@ import {
   type CtrfTest,
 } from "@argos-ci/core";
 
+/** A test file as Argos names it: its Vitest project and its path. */
+export interface FileIdentity {
+  filePath: string;
+  variant: string | null;
+}
+
+/**
+ * The file of a test module, or of a specification to run, as Argos names it.
+ */
+export function getFileIdentity(
+  module: { moduleId: string; project: { name: string } },
+  root: string,
+): FileIdentity {
+  return {
+    filePath: getTestReportFilePath(module.moduleId, root),
+    variant: module.project.name || null,
+  };
+}
+
 /** The titles of the suites around a test, outermost first. */
 function getSuiteTitles(test: TestCase): string[] {
   const titles: string[] = [];
@@ -24,10 +43,7 @@ function getSuiteTitles(test: TestCase): string[] {
  * retries. Vitest 5.1 times each attempt; before, only the whole test is
  * timed, so its attempts carry no duration.
  */
-function getTests(
-  test: TestCase,
-  file: { filePath: string; variant: string | null },
-): CtrfTest[] {
+function getTests(test: TestCase, file: FileIdentity): CtrfTest[] {
   const result = test.result();
   // Still pending at the end of the run: it never finished.
   if (result.state === "pending") {
@@ -120,8 +136,8 @@ function getTests(
 }
 
 /**
- * The CTRF report of a Vitest run: its tests, and the time each file took,
- * environment, setup and imports included.
+ * The CTRF report of a Vitest run: its tests, the time each file took,
+ * environment, setup and imports included, and how the shard was planned.
  */
 export function createVitestTestReport(input: {
   modules: ReadonlyArray<TestModule>;
@@ -130,14 +146,15 @@ export function createVitestTestReport(input: {
   stop: number;
   /** The repository root, what file paths are relative to. */
   root: string;
+  /** Whether the shard ran the files Argos durations gave it. */
+  balanced: boolean;
 }): CtrfReport {
   const tests: CtrfTest[] = [];
   const files: ArgosFileTiming[] = [];
+  // Tests that never finished: the report leaves them out.
+  let unfinished = 0;
   for (const module of input.modules) {
-    const file = {
-      filePath: getTestReportFilePath(module.moduleId, input.root),
-      variant: module.project.name || null,
-    };
+    const file = getFileIdentity(module, input.root);
     const diagnostic = module.diagnostic();
     files.push({
       ...file,
@@ -149,7 +166,11 @@ export function createVitestTestReport(input: {
         diagnostic.setupDuration,
     });
     for (const test of module.children.allTests()) {
-      tests.push(...getTests(test, file));
+      const executions = getTests(test, file);
+      tests.push(...executions);
+      if (executions.length === 0) {
+        unfinished += 1;
+      }
     }
   }
   return createTestReport({
@@ -157,6 +178,10 @@ export function createVitestTestReport(input: {
     generatedBy: "@argos-ci/vitest",
     tests,
     files,
+    plan: {
+      balanced: input.balanced,
+      plannedTests: tests.length + unfinished,
+    },
     start: input.start,
     stop: input.stop,
   });

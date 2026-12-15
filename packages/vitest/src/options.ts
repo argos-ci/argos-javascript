@@ -245,4 +245,15 @@ export interface ArgosVitestPluginOptions
    * @default false
    */
   uploadToArgos?: boolean;
+
+  /**
+   * Split `--shard` runs by how long each file takes instead of by count, so
+   * the shards finish together. Durations come from the test reports Argos
+   * has, setup and imports included, and every shard gets the same ones and
+   * computes the same split. When Argos can't be reached or has no durations,
+   * Vitest shards the files itself. Your own `sequence.sequencer` still sorts
+   * the files. Requires Vitest 4 or later.
+   * @default false
+   */
+  balancing?: boolean;
 }

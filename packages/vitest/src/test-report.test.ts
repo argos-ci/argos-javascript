@@ -66,13 +66,14 @@ function testModule(tests: TestCase[]): TestModule {
   } as unknown as TestModule;
 }
 
-function createReport(tests: TestCase[]) {
+function createReport(tests: TestCase[], balanced = false) {
   return createVitestTestReport({
     modules: [testModule(tests)],
     version: "5.1.2",
     start: 1_000,
     stop: 5_000,
     root: __dirname,
+    balanced,
   });
 }
 
@@ -151,20 +152,29 @@ describe("createVitestTestReport", () => {
     ]);
   });
 
-  it("keeps skipped tests and leaves out unfinished ones", () => {
-    const report = createReport([
-      testCase({ name: "skipped", state: "skipped" }),
-      testCase({ name: "pending", state: "pending" }),
-    ]);
+  it("keeps skipped tests and leaves out unfinished ones, but counts them as planned", () => {
+    const report = createReport(
+      [
+        testCase({ name: "skipped", state: "skipped" }),
+        testCase({ name: "pending", state: "pending" }),
+      ],
+      true,
+    );
     expect(report.results.tests).toEqual([
       expect.objectContaining({ name: "skipped", status: "skipped" }),
     ]);
+    expect(report.results.extra?.argos).toMatchObject({
+      balanced: true,
+      plannedTests: 2,
+    });
   });
 
   it("times each file with its setup", () => {
     const report = createReport([]);
     expect(report.results.extra).toEqual({
       argos: {
+        balanced: false,
+        plannedTests: 0,
         files: [
           {
             filePath: "math.test.ts",
