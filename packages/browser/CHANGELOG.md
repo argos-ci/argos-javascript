@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [6.7.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fbrowser%406.6.1...%40argos-ci%2Fbrowser%406.7.0) (2026-12-15)
+
+### Features
+
+* record the page language in screenshot metadata ([300ae6a](https://github.com/argos-ci/argos-javascript/commit/300ae6a7e5d1c710f9d8ec9431a59576022cbce2))
+
+
 ## [6.6.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fbrowser%406.6.0...%40argos-ci%2Fbrowser%406.6.1) (2026-11-16)
 
 **Note:** Version bump only for package @argos-ci/browser

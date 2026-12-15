@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcypress%408.0.4...%40argos-ci%2Fcypress%408.1.0) (2026-12-15)
+
+### Features
+
+* record the page language in screenshot metadata ([300ae6a](https://github.com/argos-ci/argos-javascript/commit/300ae6a7e5d1c710f9d8ec9431a59576022cbce2))
+
+
 ## [8.0.4](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcypress%408.0.3...%40argos-ci%2Fcypress%408.0.4) (2026-12-14)
 
 **Note:** Version bump only for package @argos-ci/cypress

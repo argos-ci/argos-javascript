@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.13](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fwebdriverio%400.10.12...%40argos-ci%2Fwebdriverio%400.10.13) (2026-12-15)
+
+**Note:** Version bump only for package @argos-ci/webdriverio
+
+
+
+
+
 ## [0.10.12](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fwebdriverio%400.10.11...%40argos-ci%2Fwebdriverio%400.10.12) (2026-12-14)
 
 **Note:** Version bump only for package @argos-ci/webdriverio
