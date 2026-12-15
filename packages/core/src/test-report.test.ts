@@ -137,10 +137,16 @@ describe("uploadTestReport", () => {
     expect(finalizeTestReportRequests).toEqual(["7"]);
   });
 
-  it("reports a run of one shard without a nonce", async () => {
+  it("gives a run of one shard a nonce of its own", async () => {
     stubCi();
     await uploadTestReport({ ...params, shard: { index: 1, total: 1 } });
-    expect(createTestReportRequests[0]?.parallel).toBeNull();
+    await uploadTestReport({ ...params, shard: { index: 1, total: 1 } });
+    const [first, second] = createTestReportRequests.map(
+      (request) => request.parallel,
+    );
+    expect(first).toEqual({ nonce: expect.any(String), index: 1, total: 1 });
+    expect(first?.nonce).not.toBe("build-1");
+    expect(second?.nonce).not.toBe(first?.nonce);
   });
 
   it("numbers the shard as ARGOS_PARALLEL_INDEX and TOTAL say", async () => {
