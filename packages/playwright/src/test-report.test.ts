@@ -54,7 +54,7 @@ function testCase(input: {
   } as unknown as TestCase;
 }
 
-function createReport(tests: TestCase[]) {
+function createReport(tests: TestCase[], balanced = false) {
   return createPlaywrightTestReport({
     config: { version: "1.65.1" } as FullConfig,
     suite: { allTests: () => tests } as unknown as Suite,
@@ -64,6 +64,7 @@ function createReport(tests: TestCase[]) {
       duration: 60_000,
     } as FullResult,
     root: __dirname,
+    balanced,
   });
 }
 
@@ -127,9 +128,19 @@ describe("createPlaywrightTestReport", () => {
     ]);
   });
 
-  it("leaves out a test that never ran", () => {
-    const report = createReport([testCase({ title: "never", results: [] })]);
-    expect(report.results.tests).toEqual([]);
+  it("leaves out a test that never ran, but counts it as planned", () => {
+    const report = createReport(
+      [
+        testCase({ title: "ran", results: [result("passed", 10)] }),
+        testCase({ title: "never", results: [] }),
+      ],
+      true,
+    );
+    expect(report.results.tests.map((test) => test.name)).toEqual(["ran"]);
+    expect(report.results.extra?.argos).toMatchObject({
+      balanced: true,
+      plannedTests: 2,
+    });
   });
 
   it("times a file with its beforeAll and afterAll hooks", () => {
@@ -156,6 +167,8 @@ describe("createPlaywrightTestReport", () => {
     ]);
     expect(report.results.extra).toEqual({
       argos: {
+        balanced: false,
+        plannedTests: 2,
         files: [
           {
             filePath: "login.spec.ts",

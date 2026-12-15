@@ -5,9 +5,13 @@ import type {
   Suite,
   TestCase,
   TestResult,
+  TestRun,
 } from "@playwright/test/reporter";
 import chalk from "chalk";
 import {
+  getTestDurations,
+  getTestReportName,
+  getTestReportRoot,
   readConfig,
   upload,
   uploadReporterTestReport,
@@ -23,6 +27,7 @@ import {
   checkIsTrace,
   getAttachmentFilename,
 } from "./attachment";
+import { balanceShard, getShard, warnBalancingUnsupported } from "./balancing";
 import { getMetadataFromTestCase } from "./metadata";
 import { createPlaywrightTestReport } from "./test-report";
 import { debug } from "./debug";
@@ -81,6 +86,16 @@ export type ArgosReporterOptions<T extends string[] = string[]> = Omit<
    * @default true
    */
   testReport?: TestReportOption;
+
+  /**
+   * Split `--shard` runs by how long each test takes instead of by count, so
+   * the shards finish together. Durations come from the test reports Argos
+   * has, and every shard gets the same ones and computes the same split. When
+   * Argos can't be reached or has no durations, Playwright shards the tests
+   * itself. Requires Playwright 1.65 or later.
+   * @default false
+   */
+  balancing?: boolean;
 };
 
 /**
@@ -170,6 +185,13 @@ class ArgosReporter implements Reporter {
   playwrightConfig!: FullConfig;
   rootSuite!: Suite;
   uploadToArgos: boolean;
+  /**
+   * Whether Playwright lets the reporter balance the shards: it calls
+   * `preprocess` from 1.62, and says which tests run in one worker from 1.65.
+   */
+  canBalance = false;
+  /** Whether this shard runs the tests Argos durations gave it. */
+  balanced = false;
 
   constructor(config: ArgosReporterOptions) {
     this.config = config;
@@ -218,11 +240,41 @@ class ArgosReporter implements Reporter {
     return this.rootUploadDirectoryPromise;
   }
 
+  async preprocess(params: {
+    config: FullConfig;
+    suite: Suite;
+    testRun: TestRun;
+  }) {
+    debug("ArgosReporter:preprocess");
+    this.canBalance = typeof params.testRun.mode === "function";
+    const shard = getShard(params.config);
+    if (!this.config.balancing || !shard || !this.canBalance) {
+      return;
+    }
+    this.balanced = await balanceShard({
+      ...params,
+      shard,
+      root: await getTestReportRoot(),
+      getDurations: (request) =>
+        getTestDurations({
+          ...request,
+          framework: "playwright",
+          name: getTestReportName(this.config.testReport),
+          apiBaseUrl: this.config.apiBaseUrl,
+          token: this.config.token,
+          project: this.config.project,
+        }),
+    });
+  }
+
   onBegin(config: FullConfig, suite: Suite) {
     debug("ArgosReporter:onBegin");
     this.playwrightConfig = config;
     this.rootSuite = suite;
     checkLaunchOptions(config);
+    if (this.config.balancing && getShard(config) && !this.canBalance) {
+      warnBalancingUnsupported();
+    }
   }
 
   async onTestEnd(test: TestCase, result: TestResult) {
@@ -281,6 +333,7 @@ class ArgosReporter implements Reporter {
           suite: this.rootSuite,
           result,
           root,
+          balanced: this.balanced,
         }),
       apiBaseUrl: this.config.apiBaseUrl,
       token: this.config.token,
