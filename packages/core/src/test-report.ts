@@ -10,6 +10,11 @@ import { resolveArgosToken } from "./auth";
 import { readConfig, type Config } from "./config";
 import { debug } from "./debug";
 import { uploadFileWithPresignedPost } from "./s3";
+import {
+  getSharedParallel,
+  getTestRunBody,
+  type TestRunShard,
+} from "./test-run";
 
 const gzipAsync = promisify(gzip);
 
@@ -117,8 +122,20 @@ export interface CtrfReport {
       duration: number;
     };
     tests: CtrfTest[];
-    extra?: { argos: { files: ArgosFileTiming[] } };
+    extra?: { argos: ArgosReportExtra };
   };
+}
+
+/** What Argos reporters add to a report, under `results.extra.argos`. */
+export interface ArgosReportExtra {
+  files?: ArgosFileTiming[];
+  /** Whether the shard ran the tests Argos durations gave it. */
+  balanced?: boolean;
+  /**
+   * The tests the shard set out to run, which the report lists unless they
+   * were stopped before running.
+   */
+  plannedTests?: number;
 }
 
 /**
@@ -129,11 +146,17 @@ export function createTestReport(input: {
   generatedBy: string;
   tests: CtrfTest[];
   files: ArgosFileTiming[];
+  /** How the shard was planned, for Argos to check that every test ran once. */
+  plan?: { balanced: boolean; plannedTests: number };
   start: number;
   stop: number;
 }): CtrfReport {
   const count = (status: CtrfStatus) =>
     input.tests.filter((test) => test.status === status).length;
+  const extra: ArgosReportExtra = {
+    ...(input.files.length > 0 ? { files: input.files } : {}),
+    ...input.plan,
+  };
   return {
     reportFormat: "CTRF",
     specVersion: CTRF_SPEC_VERSION,
@@ -155,9 +178,7 @@ export function createTestReport(input: {
         duration: Math.max(0, input.stop - input.start),
       },
       tests: input.tests,
-      ...(input.files.length > 0
-        ? { extra: { argos: { files: input.files } } }
-        : {}),
+      ...(Object.keys(extra).length > 0 ? { extra: { argos: extra } } : {}),
     },
   };
 }
@@ -169,6 +190,14 @@ export function createTestReport(input: {
 export function getTestReportFilePath(file: string, root: string): string {
   const path = isAbsolute(file) ? relative(root, file) : file;
   return path.split(sep).join("/");
+}
+
+/**
+ * What test file paths are relative to: the repository root, or the working
+ * directory outside a repository.
+ */
+export async function getTestReportRoot(): Promise<string> {
+  return (await getGitRepositoryPath()) ?? process.cwd();
 }
 
 /** Without terminal colors and links, and capped. */
@@ -217,7 +246,7 @@ export interface UploadTestReportParameters {
    * `ARGOS_PARALLEL_INDEX` and `ARGOS_PARALLEL_TOTAL` override it, as they do
    * for builds.
    */
-  shard?: { index: number; total: number } | null;
+  shard?: TestRunShard | null;
 
   /**
    * Base URL of the Argos API.
@@ -247,17 +276,13 @@ function getParallel(
   config: Config,
   shard: UploadTestReportParameters["shard"],
 ): { nonce: string; index: number; total: number } {
-  if (shard && config.parallelNonce) {
-    const total = config.parallelTotal ?? shard.total;
-    if (total > 1) {
-      return {
-        nonce: config.parallelNonce,
-        index: config.parallelIndex ?? shard.index,
-        total,
-      };
+  return (
+    getSharedParallel(config, shard) ?? {
+      nonce: randomUUID(),
+      index: 1,
+      total: 1,
     }
-  }
-  return { nonce: randomUUID(), index: 1, total: 1 };
+  );
 }
 
 async function uploadTestReportWithConfig(
@@ -289,16 +314,7 @@ async function uploadTestReportWithConfig(
   debug("Creating test report", { size, parallel });
   const createResponse = await apiClient.POST("/test-reports", {
     body: {
-      project: config.project ?? undefined,
-      name: params.name ?? undefined,
-      framework: params.framework,
-      commit: config.commit,
-      branch: config.branch,
-      prNumber: config.prNumber,
-      prHeadCommit: config.prHeadCommit,
-      ciProvider: config.ciProvider,
-      runId: config.runId,
-      runAttempt: config.runAttempt,
+      ...getTestRunBody(config, params),
       parallel,
       report: {
         format: "ctrf",
@@ -357,6 +373,16 @@ export async function uploadTestReport(
 export type TestReportOption = boolean | { name?: string };
 
 /**
+ * The name of the suite the option gives, which test reports and durations
+ * requests send to reach the same run.
+ */
+export function getTestReportName(
+  option: TestReportOption | undefined,
+): string | undefined {
+  return typeof option === "object" ? option.name : undefined;
+}
+
+/**
  * A CI the SDK knows, or one that says so with `CI`: an unknown CI is only
  * detected as a git checkout.
  */
@@ -400,11 +426,11 @@ export async function uploadReporterTestReport(input: {
       debug("Not running in CI, skipping the test report");
       return;
     }
-    const root = (await getGitRepositoryPath()) ?? process.cwd();
+    const root = await getTestReportRoot();
     const testReport = await uploadTestReportWithConfig(config, {
       report: input.createReport(root),
       framework: input.framework,
-      name: typeof option === "object" ? option.name : undefined,
+      name: getTestReportName(option),
       shard: input.shard,
     });
     if (testReport) {

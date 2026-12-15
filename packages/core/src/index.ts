@@ -16,3 +16,4 @@ export {
   type DiffPreset,
 } from "@argos-ci/util";
 export * from "./test-report";
+export * from "./test-durations";
