@@ -39,17 +39,17 @@ export function registerTestList(test: Command) {
   test
     .command("list")
     .description(
-      "List the tests currently running in a project, flakiest first — the project's flakiness backlog",
+      "List the snapshot tests currently running in a project, flakiest first: the project's flakiness backlog",
     )
     .option(
       "--build-name <name>",
-      "Restrict to the tests of a single build name",
+      "Restrict to the snapshot tests of a single build name",
     )
-    .option("--search <query>", "Match tests on their name")
+    .option("--search <query>", "Match snapshot tests on their name")
     .addOption(
       new Option(
         "--resolution <status>",
-        "Restrict to the tests with this resolution status, `regressed` to find the fixes that did not hold",
+        "Restrict to the snapshot tests with this resolution status, `regressed` to find the fixes that did not hold",
       ).choices(RESOLUTION_CHOICES),
     )
     .addOption(limitOption)

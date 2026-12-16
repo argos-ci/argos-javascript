@@ -55,7 +55,7 @@ export const changeProjectPathOption = new Option(
 
 export const testProjectPathOption = new Option(
   "--project <owner/project>",
-  "Project the test belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+  "Project the snapshot test belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
 );
 
 export const buildProjectPathOption = new Option(
@@ -141,7 +141,7 @@ const METRICS_PERIOD_BY_CHOICE = {
 export type MetricsPeriodOption = { metricsPeriod: string };
 export const metricsPeriodOption = new Option(
   "--metrics-period <period>",
-  "Window over which test flakiness metrics are computed",
+  "Window over which flakiness metrics are computed",
 )
   .choices(Object.keys(METRICS_PERIOD_BY_CHOICE))
   .default("7d");

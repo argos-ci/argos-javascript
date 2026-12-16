@@ -4,7 +4,7 @@ import { defineChangeAction } from "./_action";
 export const registerChangeIgnore = defineChangeAction({
   name: "ignore",
   description:
-    "Ignore a flaky test change so its diffs stop requiring review and are auto-approved on future builds",
+    "Ignore a flaky change of a snapshot test so its diffs stop requiring review and are auto-approved on future builds",
   perform: async ({ client, owner, project, changeId, metricsPeriod }) =>
     unwrap(
       await client.POST(

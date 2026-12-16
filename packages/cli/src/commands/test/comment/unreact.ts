@@ -16,8 +16,8 @@ import {
 export function registerTestCommentUnreact(comment: Command) {
   comment
     .command("unreact")
-    .description("Remove your emoji reaction from a comment on a test")
-    .argument("<testId>", "Test ID, taken from a diff's `test.id`")
+    .description("Remove your emoji reaction from a comment on a snapshot test")
+    .argument("<testId>", "Snapshot test ID, taken from a diff's `test.id`")
     .argument("<commentId>", "ID of the comment")
     .argument("<emoji>", "Emoji to react with")
     .addOption(tokenOption)

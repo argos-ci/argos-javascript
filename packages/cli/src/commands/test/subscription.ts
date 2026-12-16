@@ -30,7 +30,7 @@ function defineTestSubscription(opts: {
       .description(opts.description)
       .argument(
         "<testId>",
-        "Test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
+        "Snapshot test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
       )
       .addOption(tokenOption)
       .addOption(testProjectPathOption)
@@ -58,7 +58,7 @@ function defineTestSubscription(opts: {
 export const registerTestSubscribe = defineTestSubscription({
   name: "subscribe",
   description:
-    "Subscribe to a test's notifications — its new comments and the changes it produces",
+    "Subscribe to a snapshot test's notifications: its new comments and the changes it produces",
   perform: async ({ client, owner, project, testId }) =>
     unwrap(
       await client.POST(
@@ -71,7 +71,7 @@ export const registerTestSubscribe = defineTestSubscription({
 export const registerTestUnsubscribe = defineTestSubscription({
   name: "unsubscribe",
   description:
-    "Stop receiving notifications about a test. Argos will not auto-subscribe you to it again",
+    "Stop receiving notifications about a snapshot test. Argos will not auto-subscribe you to it again",
   perform: async ({ client, owner, project, testId }) =>
     unwrap(
       await client.DELETE(

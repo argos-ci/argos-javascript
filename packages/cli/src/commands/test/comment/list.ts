@@ -16,8 +16,8 @@ import {
 export function registerTestCommentList(comment: Command) {
   comment
     .command("list")
-    .description("List the comments on a test")
-    .argument("<testId>", "Test ID, taken from a diff's `test.id`")
+    .description("List the comments on a snapshot test")
+    .argument("<testId>", "Snapshot test ID, taken from a diff's `test.id`")
     .addOption(tokenOption)
     .addOption(testProjectPathOption)
     .addOption(jsonOption)

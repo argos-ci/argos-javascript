@@ -38,7 +38,7 @@ export function defineTestCommentAction(opts: {
     comment
       .command(opts.name)
       .description(opts.description)
-      .argument("<testId>", "Test ID, taken from a diff's `test.id`")
+      .argument("<testId>", "Snapshot test ID, taken from a diff's `test.id`")
       .argument("<commentId>", "ID of the comment")
       .addOption(tokenOption)
       .addOption(testProjectPathOption)

@@ -14,7 +14,7 @@ import { registerTestCommentUnsubscribe } from "./unsubscribe";
 export function registerTestComment(test: Command) {
   const comment = test
     .command("comment")
-    .description("List, post, and act on comments left on a test");
+    .description("List, post, and act on comments left on a snapshot test");
   registerTestCommentList(comment);
   registerTestCommentCreate(comment);
   registerTestCommentGet(comment);

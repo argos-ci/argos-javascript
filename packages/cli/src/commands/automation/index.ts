@@ -119,7 +119,7 @@ export function automationCommand(program: Command) {
   const automation = program
     .command("automation")
     .description(
-      "Manage a project's automation rules: what Argos does when a build completes or is reviewed, a test regresses, or a schedule comes. Requires administrator access to the project",
+      "Manage a project's automation rules: what Argos does when a build completes or is reviewed, a snapshot test regresses, or a schedule comes. Requires administrator access to the project",
     );
 
   automation

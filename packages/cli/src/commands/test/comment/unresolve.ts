@@ -3,7 +3,7 @@ import { defineTestCommentAction } from "./_action";
 
 export const registerTestCommentUnresolve = defineTestCommentAction({
   name: "unresolve",
-  description: "Reopen a resolved comment thread on a test",
+  description: "Reopen a resolved comment thread on a snapshot test",
   perform: async ({ client, owner, project, testId, commentId }) =>
     unwrap(
       await client.POST(
