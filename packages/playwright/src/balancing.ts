@@ -124,10 +124,39 @@ function getUnit(group: Group, kind: TestDurationKind, root: string): Unit {
 }
 
 /**
+ * Start the files of the longest groups first. Workers take files in the order
+ * of the suite, by name: a long one that comes last runs on a single worker
+ * while the others have nothing left to do.
+ *
+ * Playwright has no method for it yet, but `entries()` returns the array it
+ * reads (https://github.com/microsoft/playwright/issues/44477). If a release
+ * returns a copy, the shard runs the same tests in Playwright's order.
+ */
+function startLongestFirst(
+  projects: Suite[],
+  /** The targets of the shard's groups, longest first. */
+  targets: Group["target"][],
+) {
+  const ranks = new Map<Group["target"], number>();
+  targets.forEach((target, index) => {
+    let current: Group["target"] | undefined = target;
+    while (current && !ranks.has(current)) {
+      ranks.set(current, index);
+      current = current.parent;
+    }
+  });
+  const getRank = (entry: Group["target"]) =>
+    ranks.get(entry) ?? targets.length;
+  for (const project of projects) {
+    project.entries().sort((a, b) => getRank(a) - getRank(b));
+  }
+}
+
+/**
  * Leave this shard the tests Argos durations give it: each group of tests,
  * longest first, goes to the shard with the least work, and the others' are
- * excluded. Setup and teardown projects run in every shard, as Playwright
- * runs them.
+ * excluded. The shard starts its longest files first. Setup and teardown
+ * projects run in every shard, as Playwright runs them.
  *
  * Resolves whether the shard is balanced. When it can't be, it warns once and
  * leaves the run to Playwright's own sharding.
@@ -146,8 +175,10 @@ export async function balanceShard(input: {
 }): Promise<boolean> {
   const { config, suite, testRun, shard } = input;
   const dependencies = getDependencyProjects(config, suite);
-  const groups = suite.suites
-    .filter((project) => !dependencies.has(project.title))
+  const projects = suite.suites.filter(
+    (project) => !dependencies.has(project.title),
+  );
+  const groups = projects
     .flatMap((project) => getGroups(project, testRun))
     .filter((group) => group.tests.length > 0);
   if (groups.length === 0) {
@@ -190,5 +221,9 @@ export async function balanceShard(input: {
       testRun.exclude(target);
     }
   }
+  startLongestFirst(
+    projects,
+    kept.map((unit) => unit.target),
+  );
   return true;
 }

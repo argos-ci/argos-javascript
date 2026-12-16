@@ -190,8 +190,8 @@ function compareIds(a: string, b: string): number {
  * as the median of the ones it knows. Ties go by id, then to the first shard,
  * so every shard computes the same plan from the same units and durations.
  *
- * Returns the units of each shard, the first shard first, or `null` when Argos
- * knows none of the keys.
+ * Returns the units of each shard, the first shard first and its longest unit
+ * first, or `null` when Argos knows none of the keys.
  */
 export function planShards<T extends ShardUnit>(input: {
   units: T[];
@@ -262,7 +262,8 @@ function getErrorMessage(error: unknown): string {
 }
 
 /**
- * The units of this shard by Argos durations, with {@link planShards}.
+ * The units of this shard by Argos durations, longest first, with
+ * {@link planShards}.
  *
  * Resolves `null` when the runner shards the tests itself, after one warning.
  * Only on what every shard meets alike, so that they all do: Argos sends no

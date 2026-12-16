@@ -1,3 +1,10 @@
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   FullConfig,
@@ -56,6 +63,7 @@ function createSuite(input: {
     suites: input.suites,
     tests: input.tests,
     titlePath: () => input.titlePath,
+    entries: () => [...input.suites, ...input.tests],
     allTests: (): TestCase[] => [
       ...input.suites.flatMap((child) => child.allTests()),
       ...input.tests,
@@ -352,4 +360,68 @@ describe("balanceShard", () => {
       ),
     );
   });
+});
+
+describe("a balanced Playwright run", () => {
+  const directory = "packages/playwright/fixtures/balancing";
+
+  /** Run a shard with an API that sends `durations`: its files as they ran. */
+  async function runShard(shard: string, durations: TestDurations) {
+    const server = createServer((request, response) => {
+      response.setHeader("Content-Type", "application/json");
+      response.end(
+        JSON.stringify(
+          request.url?.endsWith("/test-runs/durations")
+            ? { durations }
+            : { accepted: false },
+        ),
+      );
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        [
+          createRequire(import.meta.url).resolve("@playwright/test/cli"),
+          "test",
+          `--shard=${shard}`,
+        ],
+        {
+          cwd: fileURLToPath(new URL("../fixtures/balancing", import.meta.url)),
+          // Not the rest: the CI running this test would name its own run.
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            ARGOS_API_BASE_URL: `http://127.0.0.1:${port}/`,
+            ARGOS_TOKEN: "t".repeat(40),
+            ARGOS_COMMIT: "a".repeat(40),
+            ARGOS_BRANCH: "main",
+            ARGOS_PARALLEL_NONCE: "run-1",
+          },
+        },
+      );
+      return Array.from(stdout.matchAll(/(\w)\.pw\.ts/g), (match) => match[1]);
+    } finally {
+      server.close();
+    }
+  }
+
+  // Ordering isn't a documented use of Playwright: this is what tells when a
+  // release stops it.
+  it("starts the longest files of each shard first", async () => {
+    const durations = {
+      [fileKey(`${directory}/a.pw.ts`)]: 100,
+      [fileKey(`${directory}/b.pw.ts`)]: 200,
+      [fileKey(`${directory}/c.pw.ts`)]: 300,
+      [fileKey(`${directory}/d.pw.ts`)]: 400,
+    };
+    await expect(
+      Promise.all([runShard("1/2", durations), runShard("2/2", durations)]),
+    ).resolves.toEqual([
+      ["d", "a"],
+      ["c", "b"],
+    ]);
+  }, 60_000);
 });
