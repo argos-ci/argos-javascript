@@ -65,11 +65,11 @@ export function registerTestChanges(test: Command) {
   test
     .command("changes")
     .description(
-      "List the distinct changes a test produced over a period, most frequent first",
+      "List the distinct changes a snapshot test produced over a period, most frequent first",
     )
     .argument(
       "<testId>",
-      "Test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
+      "Snapshot test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
     )
     .addOption(ignoredOption)
     .addOption(tokenOption)

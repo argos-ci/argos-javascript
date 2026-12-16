@@ -4,7 +4,7 @@ import { defineChangeAction } from "./_action";
 export const registerChangeUnignore = defineChangeAction({
   name: "unignore",
   description:
-    "Stop ignoring a test change so its diffs require review again on future builds",
+    "Stop ignoring a change of a snapshot test so its diffs require review again on future builds",
   perform: async ({ client, owner, project, changeId, metricsPeriod }) =>
     unwrap(
       await client.POST(

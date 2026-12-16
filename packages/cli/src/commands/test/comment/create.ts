@@ -23,8 +23,8 @@ type TestCommentCreateOptions = BaseCommandOptions & {
 export function registerTestCommentCreate(comment: Command) {
   comment
     .command("create")
-    .description("Post a comment (or reply) on a test")
-    .argument("<testId>", "Test ID, taken from a diff's `test.id`")
+    .description("Post a comment (or reply) on a snapshot test")
+    .argument("<testId>", "Snapshot test ID, taken from a diff's `test.id`")
     .option("--body <markdown>", "Markdown body of the comment")
     .option("--body-file <path>", "Read the comment body from a Markdown file")
     .option(

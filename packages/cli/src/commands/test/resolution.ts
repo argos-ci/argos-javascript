@@ -6,7 +6,7 @@ import { jsonOption, testProjectPathOption, tokenOption } from "../../options";
 import { runProjectAction, type ProjectCommandOptions } from "../project/_run";
 
 const TEST_ID_DESCRIPTION =
-  "Test ID, taken from a diff's `test.id` (see `argos build snapshots`)";
+  "Snapshot test ID, taken from a diff's `test.id` (see `argos build snapshots`)";
 
 /**
  * Register `test resolve`. Acts as a user, so it needs a personal access
@@ -17,12 +17,12 @@ export function registerTestResolve(test: Command) {
   test
     .command("resolve")
     .description(
-      "Mark a flaky test as fixed. Argos marks it as regressed, and notifies the users following it, when a later reference build containing the fix shows it flaking again",
+      "Mark a flaky snapshot test as fixed. Argos marks it as regressed, and notifies the users following it, when a later reference build containing the fix shows it flaking again",
     )
     .argument("<testId>", TEST_ID_DESCRIPTION)
     .option(
       "--commit <sha>",
-      "Full SHA of the commit carrying the fix: only reference builds containing it can regress the test. Without it, any reference build from now on can",
+      "Full SHA of the commit carrying the fix: only reference builds containing it can regress the snapshot test. Without it, any reference build from now on can",
     )
     .addOption(tokenOption)
     .addOption(testProjectPathOption)
@@ -55,7 +55,7 @@ export function registerTestUnresolve(test: Command) {
   test
     .command("unresolve")
     .description(
-      "Mark a test as not fixed: Argos stops watching it for regressions",
+      "Mark a snapshot test as not fixed: Argos stops watching it for regressions",
     )
     .argument("<testId>", TEST_ID_DESCRIPTION)
     .addOption(tokenOption)

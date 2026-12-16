@@ -10,7 +10,7 @@ export function testCommand(program: Command) {
   const test = program
     .command("test")
     .description(
-      "Inspect a test's flakiness and the changes that keep coming back",
+      "Inspect a snapshot test's flakiness and the changes that keep coming back",
     );
   registerTestList(test);
   registerTestGet(test);

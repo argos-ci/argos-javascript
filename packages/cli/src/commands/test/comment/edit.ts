@@ -22,8 +22,10 @@ type TestCommentEditOptions = BaseCommandOptions & {
 export function registerTestCommentEdit(comment: Command) {
   comment
     .command("edit")
-    .description("Update the body of a comment on a test (author only)")
-    .argument("<testId>", "Test ID, taken from a diff's `test.id`")
+    .description(
+      "Update the body of a comment on a snapshot test (author only)",
+    )
+    .argument("<testId>", "Snapshot test ID, taken from a diff's `test.id`")
     .argument("<commentId>", "ID of the comment")
     .option("--body <markdown>", "New Markdown body of the comment")
     .option("--body-file <path>", "Read the new body from a Markdown file")

@@ -3,7 +3,7 @@ import { defineTestCommentAction } from "./_action";
 
 export const registerTestCommentUnsubscribe = defineTestCommentAction({
   name: "unsubscribe",
-  description: "Stop following a comment thread on a test",
+  description: "Stop following a comment thread on a snapshot test",
   perform: async ({ client, owner, project, testId, commentId }) =>
     unwrap(
       await client.DELETE(

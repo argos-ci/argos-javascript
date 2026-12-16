@@ -15,10 +15,10 @@ import {
 export function registerTestGet(test: Command) {
   test
     .command("get")
-    .description("Fetch a test and its flakiness metrics")
+    .description("Fetch a snapshot test and its flakiness metrics")
     .argument(
       "<testId>",
-      "Test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
+      "Snapshot test ID, taken from a diff's `test.id` (see `argos build snapshots`)",
     )
     .addOption(tokenOption)
     .addOption(testProjectPathOption)

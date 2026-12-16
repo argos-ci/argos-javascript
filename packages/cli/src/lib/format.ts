@@ -278,7 +278,7 @@ function formatOccurrence(occurrence: TestChangeOccurrence): string {
 
 export function formatTest(test: TestDetails): string {
   const lines = [
-    `Test ${test.id} [${test.status}]`,
+    `Snapshot test ${test.id} [${test.status}]`,
     `Name: ${test.name}`,
     `Build name: ${test.buildName}`,
     `Flakiness: ${formatFlakiness(test.metrics)}`,
@@ -305,8 +305,8 @@ export function formatTestResolution(resolution: TestResolution): string {
     lines.push(`Resolved: ${resolvedAt}${by}`);
     lines.push(
       commit
-        ? `Commit: ${commit} (only reference builds containing it can regress the test)`
-        : "Commit: none (any reference build since the resolution can regress the test)",
+        ? `Commit: ${commit} (only reference builds containing it can regress the snapshot test)`
+        : "Commit: none (any reference build since the resolution can regress the snapshot test)",
     );
   }
   if (pullRequest) {
@@ -770,8 +770,8 @@ export function formatIgnoredChanges(changes: IgnoredChange[]): string {
     "",
     ...changes.flatMap((change) => [
       change.id,
-      `  Test: ${change.test.name} (${change.test.buildName})`,
-      `  Test ID: ${change.test.id}`,
+      `  Snapshot test: ${change.test.name} (${change.test.buildName})`,
+      `  Snapshot test ID: ${change.test.id}`,
       "",
     ]),
   ]
@@ -781,10 +781,10 @@ export function formatIgnoredChanges(changes: IgnoredChange[]): string {
 
 export function formatTests(tests: TestSummary[]): string {
   if (tests.length === 0) {
-    return "No tests found.";
+    return "No snapshot tests found.";
   }
   return [
-    `Tests (${tests.length})`,
+    `Snapshot tests (${tests.length})`,
     "",
     ...tests.flatMap((test) => [
       `${test.name} (${test.buildName})`,

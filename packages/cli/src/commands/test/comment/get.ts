@@ -3,7 +3,7 @@ import { defineTestCommentAction } from "./_action";
 
 export const registerTestCommentGet = defineTestCommentAction({
   name: "get",
-  description: "Fetch a single comment on a test",
+  description: "Fetch a single comment on a snapshot test",
   perform: async ({ client, owner, project, testId, commentId }) =>
     unwrap(
       await client.GET(
