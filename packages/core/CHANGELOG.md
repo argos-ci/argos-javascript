@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.3.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.2.0...%40argos-ci%2Fcore%407.3.0) (2026-12-16)
+
+### Features
+
+* **playwright:** start the longest files of a balanced shard first ([2ca1fa9](https://github.com/argos-ci/argos-javascript/commit/2ca1fa9052f8b2e105c04671decd6a423eb0b41e))
+
+
 # [7.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.1.3...%40argos-ci%2Fcore%407.2.0) (2026-12-16)
 
 ### Bug Fixes

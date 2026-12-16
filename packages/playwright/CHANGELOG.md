@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.3.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.2.0...%40argos-ci%2Fplaywright%408.3.0) (2026-12-16)
+
+### Features
+
+* **playwright:** start the longest files of a balanced shard first ([2ca1fa9](https://github.com/argos-ci/argos-javascript/commit/2ca1fa9052f8b2e105c04671decd6a423eb0b41e))
+
+
 # [8.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.1.0...%40argos-ci%2Fplaywright%408.2.0) (2026-12-16)
 
 ### Bug Fixes
