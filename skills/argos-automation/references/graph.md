@@ -66,12 +66,12 @@ step somewhere.
 
 ### Events
 
-| Event             | Name in Argos   | Runs the rule when                                                                        |
-| ----------------- | --------------- | ----------------------------------------------------------------------------------------- |
-| `build.completed` | Build Completed | A build finished comparing its screenshots.                                               |
-| `build.reviewed`  | Build Reviewed  | Someone submitted a review of a build.                                                    |
-| `test.regressed`  | Test Regressed  | A test marked as resolved changed again. Its build is the reference build that caught it. |
-| `schedule`        | Schedule        | The time `trigger.schedule` sets.                                                         |
+| Event             | Name in Argos      | Runs the rule when                                                                            |
+| ----------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| `build.completed` | Build Completed    | A build finished comparing its screenshots.                                                   |
+| `build.reviewed`  | Build Reviewed     | Someone submitted a review of a build.                                                        |
+| `test.regressed`  | Snapshot Regressed | A snapshot marked as resolved changed again. Its build is the reference build that caught it. |
+| `schedule`        | Schedule           | The time `trigger.schedule` sets.                                                             |
 
 A trigger can listen to several build events; every condition and step must
 then fit each of them ([table](#what-runs-on-which-event)). `schedule` is
@@ -112,23 +112,23 @@ A Schedule trigger runs at a time instead of on an event:
 
 Only a Schedule trigger takes `schedule`, and it takes no conditions. Its steps
 send a summary of the project's activity since the previous run: builds,
-approved and rejected builds, and regressed tests. When nothing happened, it
+approved and rejected builds, and regressed snapshots. When nothing happened, it
 sends nothing and the run is `skipped`.
 
 ## Conditions
 
-| `type`                   | Value                                                                          | Events                        |
-| ------------------------ | ------------------------------------------------------------------------------ | ----------------------------- |
-| `build-conclusion`       | `changes-detected` or `no-changes`                                             | Build events                  |
-| `build-branch`           | The build's branch, matched exactly. Wrap in `glob` for a pattern.             | Build events                  |
-| `build-name`             | The build name (`default` unless CI sets one), matched exactly.                | Build events                  |
-| `build-type`             | `check`, `reference`, `orphan` or `skipped`                                    | Build events                  |
-| `build-mode`             | `ci` or `monitoring`                                                           | Build events                  |
-| `build-merge-queue`      | `true` or `false`: whether the build ran in a merge queue                      | Build events                  |
-| `build-screenshot-count` | `status`, `operator` and `value`, below                                        | Build events                  |
-| `review-state`           | `approved`, `rejected` or `commented`                                          | Build Reviewed, as only event |
-| `review-by`              | `person`, `agent` (a coding agent for the reviewer) or `argos` (auto-approval) | Build Reviewed, as only event |
-| `test-name`              | A glob the test's name matches, such as `checkout/*`                           | Test Regressed, as only event |
+| `type`                   | Value                                                                          | Events                            |
+| ------------------------ | ------------------------------------------------------------------------------ | --------------------------------- |
+| `build-conclusion`       | `changes-detected` or `no-changes`                                             | Build events                      |
+| `build-branch`           | The build's branch, matched exactly. Wrap in `glob` for a pattern.             | Build events                      |
+| `build-name`             | The build name (`default` unless CI sets one), matched exactly.                | Build events                      |
+| `build-type`             | `check`, `reference`, `orphan` or `skipped`                                    | Build events                      |
+| `build-mode`             | `ci` or `monitoring`                                                           | Build events                      |
+| `build-merge-queue`      | `true` or `false`: whether the build ran in a merge queue                      | Build events                      |
+| `build-screenshot-count` | `status`, `operator` and `value`, below                                        | Build events                      |
+| `review-state`           | `approved`, `rejected` or `commented`                                          | Build Reviewed, as only event     |
+| `review-by`              | `person`, `agent` (a coding agent for the reviewer) or `argos` (auto-approval) | Build Reviewed, as only event     |
+| `test-name`              | A glob the snapshot's name matches, such as `checkout/*`                       | Snapshot Regressed, as only event |
 
 "Build events" are `build.completed`, `build.reviewed` and `test.regressed`.
 A Schedule trigger takes no condition.
@@ -146,7 +146,7 @@ auto-approved (built on an auto-approved branch), `orphan` found no baseline,
 `build-screenshot-count` counts screenshots by `status`: `changed`, `added`,
 `removed`, `failure`, `ignored`, or the changed ones split into `flaky` and
 `not-flaky` (a change is flaky when Argos saw it more than once over the last
-7 days, or its test's flakiness over them is 0.35 or more). `operator` is `gt`
+7 days, or its snapshot's flakiness over them is 0.35 or more). `operator` is `gt`
 (more than `value`) or `lt` (fewer than `value`). `value` is a whole number, 0
 or more.
 
@@ -282,14 +282,14 @@ Never guess one.
 
 ## What runs on which event
 
-| Step or condition                    | Build Completed | Build Reviewed | Test Regressed | Schedule |
-| ------------------------------------ | --------------- | -------------- | -------------- | -------- |
-| Slack, Teams, Discord, `callWebhook` | yes             | yes            | yes            | yes      |
-| `sendEmail`                          | yes             | yes            | no             | yes      |
-| `requestReview`                      | yes             | yes            | no             | no       |
-| Delay                                | yes             | yes            | yes            | yes      |
-| Paths                                | yes             | yes            | yes            | no       |
-| Wait for review                      | only event      | no             | no             | no       |
+| Step or condition                    | Build Completed | Build Reviewed | Snapshot Regressed | Schedule |
+| ------------------------------------ | --------------- | -------------- | ------------------ | -------- |
+| Slack, Teams, Discord, `callWebhook` | yes             | yes            | yes                | yes      |
+| `sendEmail`                          | yes             | yes            | no                 | yes      |
+| `requestReview`                      | yes             | yes            | no                 | no       |
+| Delay                                | yes             | yes            | yes                | yes      |
+| Paths                                | yes             | yes            | yes                | no       |
+| Wait for review                      | only event      | no             | no                 | no       |
 
 Which condition fits which event is in [Conditions](#conditions). Paths need a
 condition, so a scheduled rule is actions and Delays.
@@ -424,13 +424,13 @@ Every Monday at 9:00 in the user's time zone, with the week's activity:
 }
 ```
 
-### Alert when a test regresses
+### Alert when a snapshot regresses
 
-A test marked as resolved changes again:
+A snapshot marked as resolved changes again:
 
 ```json
 {
-  "name": "Alert when a test regresses",
+  "name": "Alert when a snapshot regresses",
   "events": ["test.regressed"],
   "actions": [
     { "type": "sendSlackMessage", "payload": { "name": "flaky-tests" } }
@@ -439,7 +439,7 @@ A test marked as resolved changes again:
 ```
 
 Add `{ "type": "test-name", "value": "checkout/*" }` to `conditions` to watch
-some tests only.
+some snapshots only.
 
 ### Ask for reviews by the size of the change
 
