@@ -89,11 +89,12 @@ export type ArgosReporterOptions<T extends string[] = string[]> = Omit<
    * Split `--shard` runs by how long each test takes instead of by count, so
    * the shards finish together. Durations come from the test reports Argos
    * has, and every shard gets the same ones and computes the same split, as
-   * does a job run again. When Argos has no durations, or can't send any for
-   * the config (no token, no parallel nonce, test reports turned off),
-   * Playwright shards the tests itself. When Argos can't be reached, the
-   * shard fails rather than run tests other shards may run too: run the job
-   * again. Requires Playwright 1.65 or later.
+   * does a job run again. Each shard starts its longest files first, not in
+   * the order of their names, so its workers finish together too. When Argos
+   * has no durations, or can't send any for the config (no token, no parallel
+   * nonce, test reports turned off), Playwright shards the tests itself. When
+   * Argos can't be reached, the shard fails rather than run tests other shards
+   * may run too: run the job again. Requires Playwright 1.65 or later.
    * @default false
    */
   balancing?: boolean;
