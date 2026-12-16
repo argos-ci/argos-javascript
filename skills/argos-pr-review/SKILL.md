@@ -49,7 +49,7 @@ and evidence instead of posting — the CLI can't submit the review.
      missing content, or a removed snapshot with no matching test removal.
    - **Flaky** — weigh two independent signals; when they agree, call it flaky
      with confidence:
-     - _Test history_ — `test.metrics.flakiness` (0 stable → 1 flaky) and
+     - _Snapshot history_ — `test.metrics.flakiness` (0 stable → 1 flaky) and
        `change.occurrences` (how many times this **exact** diff has recurred over
        the metrics period). A high flakiness score or a recurring change is strong
        evidence the diff is environmental noise, not this PR's work; `stability`
@@ -61,7 +61,7 @@ and evidence instead of posting — the CLI can't submit the review.
        identical `score`/`head.url` across browsers (both captured the same
        transient state). `retries` (the configured budget) is not itself a signal.
 
-     Conversely, a **stable** test (`flakiness`→0, high `stability`, a first-time
+     Conversely, a **stable** snapshot (`flakiness`→0, high `stability`, a first-time
      change) that changed is more likely intentional or a real regression — don't
      dismiss it as flaky on the visuals alone. Tune the window with
      `build snapshots --metrics-period <24h|3d|7d|30d|90d>` (default `7d`).

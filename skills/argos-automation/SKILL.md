@@ -5,7 +5,7 @@ description: >
   the `argos automation` CLI: post in Slack, Microsoft Teams or Discord when a
   build completes, needs review or is reviewed, request reviewers, email a
   build summary or a weekly activity digest, remind reviewers when a build
-  waits too long, alert when a fixed test regresses, call a webhook, or branch
+  waits too long, alert when a fixed snapshot regresses, call a webhook, or branch
   on the build's branch, size or reviewer. Use whenever someone asks Argos to
   notify, remind, email, ping or call something on its own, on an event or a
   schedule, or to pause, resume, delete or debug an automation (why it did or
@@ -23,7 +23,7 @@ argument-hint: Needs project admin access through the Argos MCP server or a pers
 # Argos automations
 
 An automation rule makes Argos act on its own. A rule is a graph: a
-**trigger** (Build Completed, Build Reviewed or Test Regressed, with
+**trigger** (Build Completed, Build Reviewed or Snapshot Regressed, with
 conditions, or a Schedule) and **steps** run in order: actions, **Paths** that
 branch on conditions, a **Delay**, and **Wait for review**, which splits on
 whether the build gets approved, rejected or neither in time.

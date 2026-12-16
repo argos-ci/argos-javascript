@@ -4,9 +4,10 @@ description: >
   Operate Argos visual testing from the terminal with the `argos` CLI: list
   and inspect builds and snapshot diffs, download a build's screenshots or a
   project's latest baseline, submit reviews, request reviewers, post comments,
-  inspect a test's flakiness and its recurring changes, ignore flaky test
-  changes, resolve a fixed flaky test and track its regressions, configure a project and its contributors, create, rotate and revoke
-  the project tokens CI uses, manage a team's members,
+  inspect a snapshot's flakiness across builds and its recurring changes,
+  ignore flaky changes, resolve a fixed flaky snapshot and track its
+  regressions, configure a project and its contributors, create, rotate and
+  revoke the project tokens CI uses, manage a team's members,
   invites and email domains, build, test, pause and debug automation rules,
   manage webhooks, debug and
   resend webhook deliveries, fetch analytics, upload screenshots, manage CI
@@ -46,7 +47,9 @@ A `<buildReference>` is a build number (e.g. `72652`) or a full build URL. With 
 number, add `--project owner/project`; a URL already contains it. A `<changeId>`
 is not a build ref: it comes from a diff's `change.id` and does **not** carry the
 account, so every `change` command needs `--project owner/project` (or
-`ARGOS_PROJECT`). A `<testId>` comes from a diff's `test.id` and carries the
+`ARGOS_PROJECT`). A `test` is a **snapshot test**: a snapshot followed across
+builds by its name, listed in the app under **Snapshots**. It is not a test of
+your suite. A `<testId>` comes from a diff's `test.id` and carries the
 project name but not the account, so `test` commands need the same
 `--project`/`ARGOS_PROJECT`, except with a project token, which already
 identifies its own project. `project` and `automation` commands take the same
@@ -94,7 +97,7 @@ humans, not CI.
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
 - **Comment**: `comment list <ref>` · `comment create <ref> --body <md> [--reply-to <id>] [--diff <id> [<anchor>]] [--draft]` · `comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <ref> <id>` · `comment react|unreact <ref> <id> <emoji>`
 - **Flakiness**: `test list [--build-name <name>] [--search <q>] [--resolution unresolved|resolved|regressed]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test resolve <testId> [--commit <sha>]` · `test unresolve <testId>` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
-- **Test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
+- **Snapshot test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
 - **Project**: `project get` · `project update [--name …] [--summary-check …] [--default-user-level …] [--ignore-changes true|false] [--deployments true|false] …` · `project transfer --to <slug>` · `project contributor list|set|remove` · `project deployments [--environment preview|production] [--status pending|ready|error] [--external true|false] [--branch …] [--commit …]` · `project domain get|set <domain>`
 - **Project tokens**: `project token list` · `project token create --name <name> [--permissions <p…>] [--expire-at <iso> | --expires-in <days>]` · `project token revoke <tokenId>` · `account project-token list|revoke` · `account project-token create --projects <name…> --name <name> […]` (one token for several projects)
 - **Automation** (project admins only; load the **argos-automation** skill to write a rule): `automation list [--active true|false]` (`false`: paused rules) · `automation get|runs <ruleId>` · `automation targets` (the channel, webhook and member ids actions take) · `automation create|update [<ruleId>] --definition-file <path>` · `automation test --event <event> --actions-file <path>` (sends for real) · `automation pause|resume|delete <ruleId>` (`deactivate` is an alias of `pause`) · `automation resend-confirmation <email>`
@@ -148,18 +151,19 @@ argos change ignore <changeId> --token <pat> --project owner/project
 # revert: argos change unignore <changeId> --token <pat> --project owner/project
 ```
 
-Work through a project's flakiness backlog. `test list` returns the tests still
-running in the project, flakiest first, so the first page is what to stabilise;
-`change list` audits what has already been silenced:
+Work through a project's flakiness backlog. `test list` returns the snapshot
+tests still running in the project, flakiest first, so the first page is what to
+stabilise; `change list` audits what has already been silenced:
 
 ```bash
 ARGOS_TOKEN=<project-token> argos test list --project owner/project --json --limit 20
 ARGOS_TOKEN=<project-token> argos change list --project owner/project --json   # already ignored
 ```
 
-Diagnose a flaky test before deciding whether to fix it or ignore it. `test get`
-reports how flaky it is; `test changes` lists the distinct changes most-frequent
-first, each with the diff, baseline and head image URLs to look at:
+Diagnose a flaky snapshot test before deciding whether to fix it or ignore it.
+`test get` reports how flaky it is; `test changes` lists the distinct changes
+most-frequent first, each with the diff, baseline and head image URLs to look
+at:
 
 ```bash
 ARGOS_TOKEN=<project-token> argos test get <testId> --json          # flakiness, stability, consistency, series
@@ -168,12 +172,12 @@ ARGOS_TOKEN=<project-token> argos test changes <testId> --json      # occurrence
 argos change ignore <changeId> --token <pat> --project owner/project
 ```
 
-Mark a flaky test as fixed once the fix lands. Pass the commit carrying the fix
-(usually the merge commit) so the builds still running without it can't regress
-the test. When a later reference build containing the fix shows the test
+Mark a flaky snapshot test as resolved once the fix lands. Pass the commit
+carrying the fix (usually the merge commit) so the builds still running without
+it can't regress it. When a later reference build containing the fix shows it
 flaking again, Argos marks it as regressed and notifies the users following it.
-Writing `Fixes <testId>` in a pull request description resolves the test when
-the pull request is merged, without the CLI:
+Writing `Fixes <testId>` in a pull request description resolves it when the pull
+request is merged, without the CLI:
 
 ```bash
 argos test resolve <testId> --commit <sha> --token <pat> --project owner/project
