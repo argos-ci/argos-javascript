@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.11](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fgitlab%400.8.10...%40argos-ci%2Fgitlab%400.8.11) (2026-12-16)
+
+**Note:** Version bump only for package @argos-ci/gitlab
+
+
+
+
+
 ## [0.8.10](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fgitlab%400.8.9...%40argos-ci%2Fgitlab%400.8.10) (2026-12-14)
 
 **Note:** Version bump only for package @argos-ci/gitlab

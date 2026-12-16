@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.1.3...%40argos-ci%2Fcore%407.2.0) (2026-12-16)
+
+### Bug Fixes
+
+* balance shards only when every shard can ([ca29d75](https://github.com/argos-ci/argos-javascript/commit/ca29d75b0c06527e3df291c51afb46bb29676a64))
+
+### Features
+
+* **core:** get test durations and plan shards by duration ([8253298](https://github.com/argos-ci/argos-javascript/commit/8253298939c76ad17b04463249236cdd3bbc0b33))
+* **core:** upload test reports from CI ([581ce98](https://github.com/argos-ci/argos-javascript/commit/581ce9899f6e5d21c7d05f05392672d90ca450e0))
+
+
 ## [7.1.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.1.2...%40argos-ci%2Fcore%407.1.3) (2026-12-15)
 
 **Note:** Version bump only for package @argos-ci/core

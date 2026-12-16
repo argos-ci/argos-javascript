@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.1.0...%40argos-ci%2Fplaywright%408.2.0) (2026-12-16)
+
+### Bug Fixes
+
+* balance shards only when every shard can ([ca29d75](https://github.com/argos-ci/argos-javascript/commit/ca29d75b0c06527e3df291c51afb46bb29676a64))
+
+### Features
+
+* **playwright:** balance shards with Argos durations ([d8e424a](https://github.com/argos-ci/argos-javascript/commit/d8e424a78b88e4a129709c275792ae608cdddfd6))
+* **playwright:** upload a test report from CI ([f17a7e3](https://github.com/argos-ci/argos-javascript/commit/f17a7e3af5cff63559c194b5a93eb2b89efad306))
+
+
 # [8.1.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.0.4...%40argos-ci%2Fplaywright%408.1.0) (2026-12-15)
 
 ### Features

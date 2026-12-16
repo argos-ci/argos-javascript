@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.42.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.41.0...%40argos-ci%2Fapi-client%400.42.0) (2026-12-16)
+
+### Features
+
+* **api-client:** add the test durations endpoint ([e2186c8](https://github.com/argos-ci/argos-javascript/commit/e2186c8252748790efece76501e7b85dab33dd58))
+* **api-client:** add the test report endpoints ([e2510ee](https://github.com/argos-ci/argos-javascript/commit/e2510eeeb389f618177029e3d0e98f1e52813694))
+
+
 # [0.41.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.40.0...%40argos-ci%2Fapi-client%400.41.0) (2026-12-14)
 
 ### Features

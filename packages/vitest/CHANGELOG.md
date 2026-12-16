@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.13.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.12.5...%40argos-ci%2Fvitest%400.13.0) (2026-12-16)
+
+### Bug Fixes
+
+* balance shards only when every shard can ([ca29d75](https://github.com/argos-ci/argos-javascript/commit/ca29d75b0c06527e3df291c51afb46bb29676a64))
+
+### Features
+
+* **vitest:** balance shards with Argos durations ([97b928c](https://github.com/argos-ci/argos-javascript/commit/97b928c8c7025a8bff14ae7713b36bafc7d02896))
+* **vitest:** upload a test report from CI ([57474b0](https://github.com/argos-ci/argos-javascript/commit/57474b039ac1b1724a8661df871c47dd40bb8db5))
+
+
 ## [0.12.5](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.12.4...%40argos-ci%2Fvitest%400.12.5) (2026-12-15)
 
 **Note:** Version bump only for package @argos-ci/vitest
