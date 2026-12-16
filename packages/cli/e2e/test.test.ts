@@ -123,7 +123,7 @@ describe("argos test get", () => {
       ["test", "get", testId, "--token", projectToken],
       baseEnv,
     );
-    expect(output.stdout).toContain(`Test ${testId}`);
+    expect(output.stdout).toContain(`Snapshot test ${testId}`);
     expect(output.stdout).toContain("Flakiness:");
   });
 });
