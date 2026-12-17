@@ -102,8 +102,15 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
       }
 
       // The hook runs for every project, including each browser of
-      // `browser.instances`: add the reporter once, or it uploads once each.
-      if (reporter && !vitest.config.reporters.includes(reporter)) {
+      // `browser.instances`, and each project config may create a plugin of
+      // its own: add one reporter per directory, or it uploads once each.
+      if (
+        reporter &&
+        !vitest.config.reporters.some(
+          (added) =>
+            added instanceof ArgosReporter && added.config.root === root,
+        )
+      ) {
         vitest.config.reporters.push(reporter);
       }
 

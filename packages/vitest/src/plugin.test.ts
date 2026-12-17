@@ -83,6 +83,17 @@ describe("argosVitestPlugin", () => {
     expect(vitest.config.reporters[1]).toBeInstanceOf(ArgosReporter);
   });
 
+  it("adds a single reporter when each project creates its own plugin", () => {
+    const vitest = { config: { reporters: [] as unknown[] } };
+    for (const name of ["first", "second"]) {
+      configureVitest(argosVitestPlugin({ uploadToArgos: true }), {
+        vitest,
+        project: { config: { root, setupFiles: [], name } },
+      });
+    }
+    expect(vitest.config.reporters).toHaveLength(1);
+  });
+
   it("adds no reporter without uploadToArgos", () => {
     const vitest = { config: { reporters: [] as unknown[] } };
     configureVitest(argosVitestPlugin(), {
