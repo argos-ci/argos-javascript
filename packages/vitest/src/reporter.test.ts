@@ -258,6 +258,14 @@ describe("ArgosReporter", () => {
       expect(createReport("/repo")).toMatchObject({ reportFormat: "CTRF" });
     });
 
+    it("uploads only the report with `uploadToArgos: false`", async () => {
+      const reporter = new ArgosReporter({ uploadToArgos: false });
+      reporter.onInit(createVitest({}));
+      await reporter.onTestRunEnd([]);
+      expect(uploadReporterTestReport).toHaveBeenCalledTimes(1);
+      expect(upload).not.toHaveBeenCalled();
+    });
+
     it("uploads none on Vitest 3, which passes no modules", async () => {
       const reporter = new ArgosReporter({});
       reporter.onInit(createVitest({}));
