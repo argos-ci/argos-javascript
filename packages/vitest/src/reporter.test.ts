@@ -20,8 +20,12 @@ import { ArgosReporter } from "./reporter";
 function createVitest(config: {
   watch?: boolean;
   shard?: { index: number; count: number };
+  mergeReports?: string;
+  reporters?: ArgosReporter[];
 }): Vitest {
-  return { config: { watch: false, ...config } } as unknown as Vitest;
+  return {
+    config: { watch: false, reporters: [], ...config },
+  } as unknown as Vitest;
 }
 
 /** Default Argos config with no parallel env variables set. */
@@ -264,6 +268,32 @@ describe("ArgosReporter", () => {
       await reporter.onTestRunEnd([]);
       expect(uploadReporterTestReport).toHaveBeenCalledTimes(1);
       expect(upload).not.toHaveBeenCalled();
+    });
+
+    it("uploads one for the run, from the reporter that names its suite", async () => {
+      const reporters = [
+        new ArgosReporter({ root: "/a", testReport: false }),
+        new ArgosReporter({ root: "/b" }),
+        new ArgosReporter({ root: "/c", testReport: { name: "stories" } }),
+      ];
+      const vitest = createVitest({ reporters });
+      for (const reporter of reporters) {
+        reporter.onInit(vitest);
+        await reporter.onTestRunEnd([]);
+      }
+      expect(uploadReporterTestReport).toHaveBeenCalledTimes(1);
+      expect(uploadReporterTestReport).toHaveBeenCalledWith(
+        expect.objectContaining({ option: { name: "stories" } }),
+      );
+      expect(upload).toHaveBeenCalledTimes(3);
+    });
+
+    it("uploads none when merging the reports of shards, which sent theirs", async () => {
+      const reporter = new ArgosReporter({});
+      reporter.onInit(createVitest({ mergeReports: ".vitest-reports" }));
+      await reporter.onTestRunEnd([]);
+      expect(uploadReporterTestReport).not.toHaveBeenCalled();
+      expect(upload).toHaveBeenCalledTimes(1);
     });
 
     it("uploads none on Vitest 3, which passes no modules", async () => {

@@ -248,7 +248,9 @@ export type SerializableSnapshotOptions = Omit<
 export interface ArgosVitestPluginOptions
   extends ArgosReporterConfig, PlaywrightScreenshotOptions {
   /**
-   * Upload the report to Argos at the end of the run.
+   * Upload the build to Argos at the end of the run. With `balancing`, test
+   * reports are uploaded without it too: set `testReport` to `false` to turn
+   * them off.
    * @default false
    */
   uploadToArgos?: boolean;

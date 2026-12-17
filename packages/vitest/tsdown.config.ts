@@ -19,8 +19,8 @@ export default defineConfig([
     },
   },
   {
-    // Built together: they share module state, such as the runs `balancing.ts`
-    // balances, which the reporter reads.
+    // Built together: the reporter `internal` sets up for another SDK's plugin
+    // must be an instance of the `ArgosReporter` that `plugin` exports.
     entry: ["src/plugin.ts", "src/internal.ts"],
     dts: true,
     format: ["esm"],

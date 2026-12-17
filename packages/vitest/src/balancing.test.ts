@@ -103,7 +103,7 @@ describe("setupBalancing", () => {
 
   it("shards by file durations, keyed per Vitest project", async () => {
     const vitest = createVitest({ shard: { index: 2, count: 2 } });
-    setupBalancing(vitest, { testReport: { name: "unit" } });
+    setupBalancing(vitest, () => ({ testReport: { name: "unit" } }));
 
     const sequencer = createSequencer(vitest);
     // Shard 1 gets `unit` a, shard 2 `browser` a then `unit` b.
@@ -126,7 +126,7 @@ describe("setupBalancing", () => {
 
   it("sorts as the configured sequencer does", async () => {
     const vitest = createVitest({ shard: { index: 1, count: 2 } });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
     await expect(createSequencer(vitest).sort([unitA, unitB])).resolves.toEqual(
       [unitB, unitA],
     );
@@ -137,7 +137,7 @@ describe("setupBalancing", () => {
       new TestDurationsUnavailableError("Missing Argos parallel nonce."),
     );
     const vitest = createVitest({ shard: { index: 1, count: 2 } });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
 
     await expect(
       createSequencer(vitest).shard([unitA, unitB]),
@@ -154,7 +154,7 @@ describe("setupBalancing", () => {
   it("fails the shard when Argos fails on it, as it may on it alone", async () => {
     getDurations.mockRejectedValue(new Error("Internal Server Error (500)"));
     const vitest = createVitest({ shard: { index: 1, count: 2 } });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
 
     await expect(createSequencer(vitest).shard([unitA, unitB])).rejects.toThrow(
       "Argos could not send the test durations",
@@ -164,7 +164,7 @@ describe("setupBalancing", () => {
 
   it("asks nothing for a shard of no files", async () => {
     const vitest = createVitest({ shard: { index: 1, count: 2 } });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
 
     await expect(createSequencer(vitest).shard([])).resolves.toEqual([]);
     expect(getDurations).not.toHaveBeenCalled();
@@ -177,7 +177,7 @@ describe("setupBalancing", () => {
     vitest.getSeed = function (this: Vitest) {
       return this.config.sequence.sequencer === UserSequencer ? 42 : null;
     };
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
 
     expect(vitest.getSeed()).toBe(42);
     expect(vitest.config.sequence.sequencer).not.toBe(UserSequencer);
@@ -185,10 +185,10 @@ describe("setupBalancing", () => {
 
   it("sets the sequencer up once per run", () => {
     const vitest = createVitest({ shard: { index: 1, count: 2 } });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
     const sequencer = vitest.config.sequence.sequencer;
     // The plugin's hook runs for every project.
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
     expect(vitest.config.sequence.sequencer).toBe(sequencer);
   });
 
@@ -197,7 +197,7 @@ describe("setupBalancing", () => {
     { reason: "with one shard", shard: { index: 1, count: 1 } },
   ])("leaves the sequencer alone $reason", ({ shard }) => {
     const vitest = createVitest({ shard });
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
     expect(vitest.config.sequence.sequencer).toBe(UserSequencer);
   });
 
@@ -206,8 +206,8 @@ describe("setupBalancing", () => {
       shard: { index: 1, count: 2 },
       version: "3.2.4",
     });
-    setupBalancing(vitest, {});
-    setupBalancing(vitest, {});
+    setupBalancing(vitest, () => ({}));
+    setupBalancing(vitest, () => ({}));
     expect(vitest.config.sequence.sequencer).toBe(UserSequencer);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(

@@ -1,5 +1,6 @@
 import {
   getBuildParallel,
+  getTestReportName,
   readConfig,
   upload,
   uploadReporterTestReport,
@@ -33,6 +34,24 @@ async function getParallelFromConfig(config: {
 }
 
 /**
+ * The reporter that uploads the run's test report. A run has several when its
+ * plugins upload several directories, and Vitest gives each of them all the
+ * tests of the run. One that names its suite goes first: under the default
+ * name, the run may be mistaken for another suite of the same CI run.
+ */
+export function getTestReportReporter(vitest: Vitest): ArgosReporter | null {
+  const reporters = vitest.config.reporters.filter(
+    (reporter): reporter is ArgosReporter =>
+      reporter instanceof ArgosReporter && reporter.config.testReport !== false,
+  );
+  return (
+    reporters.find(({ config }) => getTestReportName(config.testReport)) ??
+    reporters[0] ??
+    null
+  );
+}
+
+/**
  * Vitest reporter that uploads the screenshots captured during the run to Argos.
  */
 export class ArgosReporter implements Reporter {
@@ -55,6 +74,15 @@ export class ArgosReporter implements Reporter {
   // Compatibility for Vitest v3
   async onFinished() {
     await this.onTestRunEnd();
+  }
+
+  checkUploadsTestReport(): boolean {
+    // The shards it merges have each reported their tests.
+    if (this.vitest.config.mergeReports) {
+      return false;
+    }
+    const reporter = getTestReportReporter(this.vitest);
+    return !reporter || reporter === this;
   }
 
   uploadTestReport(modules: ReadonlyArray<TestModule>) {
@@ -85,9 +113,10 @@ export class ArgosReporter implements Reporter {
     if (this.vitest.config.watch) {
       return;
     }
-    const testReportUpload = modules
-      ? this.uploadTestReport(modules)
-      : Promise.resolve();
+    const testReportUpload =
+      modules && this.checkUploadsTestReport()
+        ? this.uploadTestReport(modules)
+        : Promise.resolve();
     try {
       if (this.config.uploadToArgos !== false) {
         await this.uploadBuild();

@@ -56,8 +56,12 @@ function keepSeed(vitest: Vitest, Sequencer: TestSequencerConstructor) {
  */
 export function setupBalancing(
   vitest: Vitest,
-  /** Where the test reports go, which the durations come from. */
-  options: Pick<
+  /**
+   * Where the test report goes, which the durations come from: another run
+   * would be created for durations asked under another name. Called once every
+   * plugin has added its reporter.
+   */
+  getOptions: () => Pick<
     ArgosReporterConfig,
     "testReport" | "apiBaseUrl" | "token" | "project"
   >,
@@ -93,7 +97,7 @@ export function setupBalancing(
       const kept = await planReporterShard({
         runner: "Vitest",
         framework: "vitest",
-        options,
+        options: getOptions(),
         shard: runShard,
         kind: "file",
         getUnits: (root) =>

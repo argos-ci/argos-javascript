@@ -94,6 +94,27 @@ describe("argosVitestPlugin", () => {
     expect(vitest.config.reporters).toHaveLength(1);
   });
 
+  it("uploads the build of a directory another plugin only balances", () => {
+    const vitest = { config: { reporters: [] as unknown[] } };
+    for (const options of [
+      { root, balancing: true },
+      { root, uploadToArgos: true, buildName: "sdk" },
+      { root, balancing: true },
+    ]) {
+      configureVitest(argosVitestPlugin(options), {
+        vitest,
+        project: { config: { root, setupFiles: [] } },
+      });
+    }
+    const reporters = vitest.config.reporters as ArgosReporter[];
+    expect(
+      reporters.map(({ config }) => [config.uploadToArgos, config.buildName]),
+    ).toEqual([
+      [false, undefined],
+      [true, "sdk"],
+    ]);
+  });
+
   it("adds no reporter without uploadToArgos", () => {
     const vitest = { config: { reporters: [] as unknown[] } };
     configureVitest(argosVitestPlugin(), {

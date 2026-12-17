@@ -2,11 +2,11 @@ import type { Plugin } from "vitest/config";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setupBalancing } from "./balancing";
 import { createArgosScreenshotCommand } from "./command";
 import { createArgosSnapshotCommand } from "./snapshot-command";
 import { ArgosReporter } from "./reporter";
 import type { ArgosVitestPluginOptions } from "./options";
+import { setupReporter } from "./setup";
 
 export {
   createArgosScreenshotCommand,
@@ -79,17 +79,6 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
     dirname(fileURLToPath(import.meta.url)),
     "./storybook-setup-file.mjs",
   );
-  // A single reporter for the whole run: it uploads everything in `root`.
-  // Balancing reads its durations from the test reports, so it uploads them
-  // even when the build isn't uploaded.
-  const reporter =
-    uploadToArgos || balancing
-      ? new ArgosReporter({
-          ...otherOptions,
-          root,
-          uploadToArgos: Boolean(uploadToArgos),
-        })
-      : null;
   return {
     name: "@argos-ci/vitest",
     configureVitest({ vitest, project }) {
@@ -101,22 +90,12 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
         project.config.setupFiles.unshift(storybookSetupFile);
       }
 
-      // The hook runs for every project, including each browser of
-      // `browser.instances`, and each project config may create a plugin of
-      // its own: add one reporter per directory, or it uploads once each.
-      if (
-        reporter &&
-        !vitest.config.reporters.some(
-          (added) =>
-            added instanceof ArgosReporter && added.config.root === root,
-        )
-      ) {
-        vitest.config.reporters.push(reporter);
-      }
-
-      if (balancing) {
-        setupBalancing(vitest, otherOptions);
-      }
+      setupReporter(vitest, {
+        ...otherOptions,
+        root,
+        uploadToArgos,
+        balancing,
+      });
     },
     config() {
       return {
