@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.1.6...%40argos-ci%2Fstorybook%407.2.0) (2026-12-17)
+
+### Bug Fixes
+
+* **vitest:** upload one test report per run ([6c55b82](https://github.com/argos-ci/argos-javascript/commit/6c55b8217bd8fe83f9d5dc8ef555f61e60f97530))
+
+### Features
+
+* **storybook:** balance shards with Argos durations ([05679e4](https://github.com/argos-ci/argos-javascript/commit/05679e42154dd0e5db0d18a8062e28c67120edac))
+
+
 ## [7.1.6](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.1.5...%40argos-ci%2Fstorybook%407.1.6) (2026-12-16)
 
 **Note:** Version bump only for package @argos-ci/storybook

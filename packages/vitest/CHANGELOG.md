@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.14.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.13.1...%40argos-ci%2Fvitest%400.14.0) (2026-12-17)
+
+### Bug Fixes
+
+* **vitest:** add one reporter when each project creates its own plugin ([f0d20d0](https://github.com/argos-ci/argos-javascript/commit/f0d20d0409446a296699acfde8b0030a4e5fdf55))
+* **vitest:** upload one test report per run ([6c55b82](https://github.com/argos-ci/argos-javascript/commit/6c55b8217bd8fe83f9d5dc8ef555f61e60f97530))
+* **vitest:** upload test reports when balancing without uploadToArgos ([4ab1c0d](https://github.com/argos-ci/argos-javascript/commit/4ab1c0dfe2f354cd791be5c0e36928513e6a7750))
+
+### Features
+
+* **storybook:** balance shards with Argos durations ([05679e4](https://github.com/argos-ci/argos-javascript/commit/05679e42154dd0e5db0d18a8062e28c67120edac))
+
+
 ## [0.13.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.13.0...%40argos-ci%2Fvitest%400.13.1) (2026-12-16)
 
 **Note:** Version bump only for package @argos-ci/vitest
