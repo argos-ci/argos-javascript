@@ -10,16 +10,15 @@ import {
   type FitToContent,
 } from "./utils/parameters";
 import type { Frame } from "playwright";
-import {
-  ArgosReporter,
-  type ArgosReporterConfig,
-  type ArgosVitestPluginOptions as ArgosVitestSdkPluginOptions,
+import type {
+  ArgosReporterConfig,
+  ArgosVitestPluginOptions as ArgosVitestSdkPluginOptions,
 } from "@argos-ci/vitest/plugin";
 import {
   resetTesterScale,
   setIframeViewportSize,
   fitIframeToContent,
-  setupBalancing,
+  setupReporter,
 } from "@argos-ci/vitest/internal";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,10 +35,21 @@ export interface ArgosVitestPluginOptions
     ArgosScreenshotOptions,
     Pick<ArgosVitestSdkPluginOptions, "balancing"> {
   /**
-   * Upload the report to Argos.
+   * Upload the build to Argos at the end of the run. With `balancing`, test
+   * reports are uploaded without it too: set `testReport` to `false` to turn
+   * them off.
    * @default false
    */
   uploadToArgos?: boolean;
+
+  /**
+   * Upload a test report from CI: how long each story took and whether it
+   * passed. Set `false` to turn it off, or name the suite when one CI run has
+   * several Storybook suites. A failed upload never fails the run.
+   * Can also be turned off with `ARGOS_TEST_REPORT=false`.
+   * @default { name: "storybook" }
+   */
+  testReport?: ArgosReporterConfig["testReport"];
 }
 
 /**
@@ -130,6 +140,21 @@ function applyFitToContent(
   };
 }
 
+/**
+ * Stories are a suite of their own. Under the default name, `vitest`, they
+ * would share a run with the unit tests of the same CI run, and Argos refuses
+ * a run of two shard counts.
+ */
+function getTestReportOption(
+  option: ArgosReporterConfig["testReport"],
+): ArgosReporterConfig["testReport"] {
+  if (option === false) {
+    return false;
+  }
+  const name = typeof option === "object" ? option.name : undefined;
+  return { name: name ?? "storybook" };
+}
+
 const cwd = process.cwd();
 
 export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
@@ -143,16 +168,6 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
   const distDir = dirname(fileURLToPath(import.meta.url));
   const setupFile = resolve(distDir, "./vitest-setup-file.mjs");
   const previewSetupFile = resolve(distDir, "./vitest-setup-preview-file.mjs");
-  // Balancing reads its durations from the test reports, so it uploads them
-  // even when the build isn't uploaded.
-  const reporter =
-    uploadToArgos || balancing
-      ? new ArgosReporter({
-          ...otherOptions,
-          root,
-          uploadToArgos: Boolean(uploadToArgos),
-        })
-      : null;
   return {
     name: "@argos-ci/storybook/vitest-plugin",
     configureVitest({ vitest, project }) {
@@ -164,16 +179,13 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
       // unmounts the story.
       project.config.setupFiles.push(setupFile);
 
-      // Each browser of `browser.instances` is a project of its own, and this
-      // hook runs for every project: add the reporter only once, or the
-      // screenshots would be uploaded once per browser.
-      if (reporter && !vitest.config.reporters.includes(reporter)) {
-        vitest.config.reporters.push(reporter);
-      }
-
-      if (balancing) {
-        setupBalancing(vitest, otherOptions);
-      }
+      setupReporter(vitest, {
+        ...otherOptions,
+        root,
+        uploadToArgos,
+        balancing,
+        testReport: getTestReportOption(otherOptions.testReport),
+      });
     },
     config() {
       return {
