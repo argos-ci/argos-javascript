@@ -19,7 +19,9 @@ export default defineConfig([
     },
   },
   {
-    entry: ["src/plugin.ts"],
+    // Built together: they share module state, such as the runs `balancing.ts`
+    // balances, which the reporter reads.
+    entry: ["src/plugin.ts", "src/internal.ts"],
     dts: true,
     format: ["esm"],
     deps: {
@@ -48,23 +50,6 @@ export default defineConfig([
     format: ["esm"],
     deps: {
       neverBundle: [/^@argos-ci\//, /^vitest/],
-    },
-  },
-  {
-    entry: ["src/internal.ts"],
-    dts: true,
-    format: ["esm"],
-    deps: {
-      // `@vitest/pretty-format` is intentionally bundled: keeping it external
-      // makes its own transitive dep (`tinyrainbow`) unresolvable when Vitest
-      // pre-bundles this package for the browser.
-      neverBundle: [
-        /^@argos-ci\//,
-        "playwright",
-        /^vitest/,
-        "@vitest/browser",
-        "@vitest/browser-playwright",
-      ],
     },
   },
 ]);

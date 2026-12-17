@@ -4,23 +4,40 @@ import { argosVitestPlugin } from "./vitest-plugin";
 
 const USER_SETUP_FILE = "/project/.storybook/vitest.setup.ts";
 
+class UserSequencer {}
+
 /**
  * Run the plugin's `configureVitest` hook for `projects` projects of the same
- * Vitest run, the way Vitest does for each browser of `browser.instances`.
+ * sharded Vitest run, the way Vitest does for each browser of `browser.instances`.
  */
 function configure(
-  options: { uploadToArgos?: boolean; projects?: number } = {},
+  options: {
+    uploadToArgos?: boolean;
+    balancing?: boolean;
+    projects?: number;
+  } = {},
 ) {
-  const { uploadToArgos = false, projects = 1 } = options;
-  const plugin = argosVitestPlugin({ uploadToArgos }) as any;
-  const vitest = { config: { reporters: [] as unknown[] } };
+  const { uploadToArgos = false, balancing, projects = 1 } = options;
+  const plugin = argosVitestPlugin({ uploadToArgos, balancing }) as any;
+  const vitest = {
+    version: "5.1.2",
+    config: {
+      reporters: [] as unknown[],
+      shard: { index: 1, count: 2 },
+      sequence: { sequencer: UserSequencer },
+    },
+  };
   // Each project has its own setup files; all of them end up the same.
   let setupFiles: string[] = [];
   for (let index = 0; index < projects; index++) {
     setupFiles = [USER_SETUP_FILE];
     plugin.configureVitest({ vitest, project: { config: { setupFiles } } });
   }
-  return { setupFiles, reporters: vitest.config.reporters };
+  return {
+    setupFiles,
+    reporters: vitest.config.reporters,
+    sequencer: vitest.config.sequence.sequencer,
+  };
 }
 
 describe("argosVitestPlugin", () => {
@@ -53,5 +70,23 @@ describe("argosVitestPlugin", () => {
     const { reporters } = configure();
 
     expect(reporters).toHaveLength(0);
+  });
+
+  it("adds a reporter that uploads no build when balancing without uploading to Argos", () => {
+    const { reporters } = configure({ balancing: true });
+
+    expect(reporters).toEqual([
+      expect.objectContaining({
+        config: expect.objectContaining({ uploadToArgos: false }),
+      }),
+    ]);
+  });
+
+  it("shards by Argos durations with `balancing`", () => {
+    expect(configure({ balancing: true }).sequencer).not.toBe(UserSequencer);
+  });
+
+  it("leaves sharding to Vitest by default", () => {
+    expect(configure().sequencer).toBe(UserSequencer);
   });
 });

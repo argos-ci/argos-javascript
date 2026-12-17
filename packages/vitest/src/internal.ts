@@ -9,5 +9,6 @@ export {
   VITEST_IFRAME_SELECTOR,
   VITEST_TESTER_ID,
 } from "./iframe";
+export { setupBalancing } from "./balancing";
 export { screenshotFrame } from "./screenshot";
 export { getArgosVitestVersion } from "./version";

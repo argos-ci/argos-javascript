@@ -13,11 +13,13 @@ import type { Frame } from "playwright";
 import {
   ArgosReporter,
   type ArgosReporterConfig,
+  type ArgosVitestPluginOptions as ArgosVitestSdkPluginOptions,
 } from "@argos-ci/vitest/plugin";
 import {
   resetTesterScale,
   setIframeViewportSize,
   fitIframeToContent,
+  setupBalancing,
 } from "@argos-ci/vitest/internal";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +31,10 @@ export type ArgosScreenshotCommandArgs = [
 ];
 
 export interface ArgosVitestPluginOptions
-  extends ArgosReporterConfig, ArgosScreenshotOptions {
+  extends
+    ArgosReporterConfig,
+    ArgosScreenshotOptions,
+    Pick<ArgosVitestSdkPluginOptions, "balancing"> {
   /**
    * Upload the report to Argos.
    * @default false
@@ -131,15 +136,23 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
   const {
     root: unresolvedRoot = "./screenshots",
     uploadToArgos,
+    balancing,
     ...otherOptions
   } = options ?? {};
   const root = resolve(cwd, unresolvedRoot);
   const distDir = dirname(fileURLToPath(import.meta.url));
   const setupFile = resolve(distDir, "./vitest-setup-file.mjs");
   const previewSetupFile = resolve(distDir, "./vitest-setup-preview-file.mjs");
-  const reporter = uploadToArgos
-    ? new ArgosReporter({ ...otherOptions, root })
-    : null;
+  // Balancing reads its durations from the test reports, so it uploads them
+  // even when the build isn't uploaded.
+  const reporter =
+    uploadToArgos || balancing
+      ? new ArgosReporter({
+          ...otherOptions,
+          root,
+          uploadToArgos: Boolean(uploadToArgos),
+        })
+      : null;
   return {
     name: "@argos-ci/storybook/vitest-plugin",
     configureVitest({ vitest, project }) {
@@ -156,6 +169,10 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
       // screenshots would be uploaded once per browser.
       if (reporter && !vitest.config.reporters.includes(reporter)) {
         vitest.config.reporters.push(reporter);
+      }
+
+      if (balancing) {
+        setupBalancing(vitest, otherOptions);
       }
     },
     config() {
