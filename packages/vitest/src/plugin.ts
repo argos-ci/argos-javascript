@@ -80,9 +80,16 @@ export function argosVitestPlugin(options?: ArgosVitestPluginOptions): Plugin {
     "./storybook-setup-file.mjs",
   );
   // A single reporter for the whole run: it uploads everything in `root`.
-  const reporter = uploadToArgos
-    ? new ArgosReporter({ ...otherOptions, root })
-    : null;
+  // Balancing reads its durations from the test reports, so it uploads them
+  // even when the build isn't uploaded.
+  const reporter =
+    uploadToArgos || balancing
+      ? new ArgosReporter({
+          ...otherOptions,
+          root,
+          uploadToArgos: Boolean(uploadToArgos),
+        })
+      : null;
   return {
     name: "@argos-ci/vitest",
     configureVitest({ vitest, project }) {

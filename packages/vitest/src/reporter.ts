@@ -89,7 +89,9 @@ export class ArgosReporter implements Reporter {
       ? this.uploadTestReport(modules)
       : Promise.resolve();
     try {
-      await this.uploadBuild();
+      if (this.config.uploadToArgos !== false) {
+        await this.uploadBuild();
+      }
     } finally {
       await testReportUpload;
     }
@@ -99,6 +101,7 @@ export class ArgosReporter implements Reporter {
     const {
       ignoreUploadFailures,
       testReport: _testReport,
+      uploadToArgos: _uploadToArgos,
       ...uploadParameters
     } = this.config;
     try {

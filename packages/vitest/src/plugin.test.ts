@@ -91,4 +91,16 @@ describe("argosVitestPlugin", () => {
     });
     expect(vitest.config.reporters).toEqual([]);
   });
+
+  it("adds a reporter that uploads no build when balancing without uploadToArgos", () => {
+    const vitest = { config: { reporters: [] as unknown[] } };
+    configureVitest(argosVitestPlugin({ balancing: true }), {
+      vitest,
+      project: { config: { root, setupFiles: [] } },
+    });
+    expect(vitest.config.reporters).toHaveLength(1);
+    const [reporter] = vitest.config.reporters;
+    expect(reporter).toBeInstanceOf(ArgosReporter);
+    expect((reporter as ArgosReporter).config.uploadToArgos).toBe(false);
+  });
 });

@@ -17,6 +17,13 @@ export interface ArgosReporterConfig extends UploadParameters {
   ignoreUploadFailures?: boolean;
 
   /**
+   * Upload the build at the end of the run. Set `false` to upload only the
+   * test report.
+   * @default true
+   */
+  uploadToArgos?: boolean;
+
+  /**
    * Upload a test report from CI: how long each test took and whether it
    * passed. Set `false` to turn it off, or name the suite when one CI run has
    * several Vitest suites. A failed upload never fails the run.
@@ -250,7 +257,9 @@ export interface ArgosVitestPluginOptions
    * Split `--shard` runs by how long each file takes instead of by count, so
    * the shards finish together. Durations come from the test reports Argos
    * has, setup and imports included, and every shard gets the same ones and
-   * computes the same split, as does a job run again. When Argos has no
+   * computes the same split, as does a job run again. The test reports are
+   * uploaded even without `uploadToArgos`, which then uploads no build, so a
+   * suite without screenshots can be balanced too. When Argos has no
    * durations, or can't send any for the config (no token, no parallel nonce,
    * test reports turned off), Vitest shards the files itself. When Argos
    * can't be reached, the shard fails rather than run files other shards may
