@@ -11,10 +11,13 @@ description: >
   invites and email domains, build, test, pause and debug automation rules,
   manage webhooks, debug and
   resend webhook deliveries, fetch analytics, upload screenshots, manage CI
-  builds, and search the Argos documentation. Use
-  whenever running `argos` commands or working with Argos builds, snapshots,
-  flakiness, projects, teams, or visual-regression reviews from a shell,
-  script, or CI pipeline.
+  builds, and search the Argos documentation. Also reads Test insights for
+  Playwright and Vitest suites: how long CI runs take, the time balancing
+  shards saves, and the slowest, flaky and failing tests with their history.
+  Use whenever running `argos` commands or working with Argos builds,
+  snapshots, flakiness, projects, teams, or visual-regression reviews from a
+  shell, script, or CI pipeline, and when asked why CI is slow, which tests
+  are slow, flaky or failing, or whether a fix made a test pass or run faster.
   Load before running `argos`. It covers the token model and JSON output
   contract that prevent silent failures.
 license: MIT
@@ -22,7 +25,7 @@ metadata:
   author: argos-ci
   homepage: https://argos-ci.com
   source: https://github.com/argos-ci/argos-javascript
-argument-hint: Needs a token (ARGOS_TOKEN, --token, or `argos login`); add `--project owner/project` for build-number refs on review/comment commands, for every `change`, `project` and `automation` command, for `test` commands unless the token is a project token, and for every command when the project token is linked to several projects; `--account <slug>` (or ARGOS_ACCOUNT) for every `account` and `webhook` command.
+argument-hint: Needs a token (ARGOS_TOKEN, --token, or `argos login`); add `--project owner/project` for build-number refs on review/comment commands, for every `change`, `project` and `automation` command, for `test`, `test-insights`, `test-run` and `test-case` commands unless the token is a project token, and for every command when the project token is linked to several projects; `--account <slug>` (or ARGOS_ACCOUNT) for every `account` and `webhook` command.
 ---
 
 # Argos CLI
@@ -52,7 +55,11 @@ builds by its name, listed in the app under **Snapshots**. It is not a test of
 your suite. A `<testId>` comes from a diff's `test.id` and carries the
 project name but not the account, so `test` commands need the same
 `--project`/`ARGOS_PROJECT`, except with a project token, which already
-identifies its own project. `project` and `automation` commands take the same
+identifies its own project. The tests your CI runs, Playwright and Vitest tests,
+are `test-case` instead: `test-insights`, `test-run` and `test-case` read what
+the Test insights page shows, and take the same `--project`, optional with a
+project token. A `<testCaseId>` comes from `test-case list`. `project` and
+`automation` commands take the same
 `--project owner/project`; `account` and `webhook` commands take `--account
 <slug>` (or `ARGOS_ACCOUNT`).
 
@@ -68,7 +75,7 @@ There are two token types. Pick one by command:
 
 | Commands                                                                                                                                                                                                                                                                                                                                                                       | Token                       | Resolution order                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------- |
-| `build list`, `build get`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`                                                                                           | Project token               | `--token` › `ARGOS_TOKEN`                   |
+| `build list`, `build get`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`, `test-insights`, `test-run list`, `test-case *`                                          | Project token               | `--token` › `ARGOS_TOKEN`                   |
 | `review *`, `comment *`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `test resolve` / `unresolve`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
 | `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                                                         | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
 
@@ -97,6 +104,7 @@ humans, not CI.
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
 - **Comment**: `comment list <ref>` · `comment create <ref> --body <md> [--reply-to <id>] [--diff <id> [<anchor>]] [--draft]` · `comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <ref> <id>` · `comment react|unreact <ref> <id> <emoji>`
 - **Flakiness**: `test list [--build-name <name>] [--search <q>] [--resolution unresolved|resolved|regressed]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test resolve <testId> [--commit <sha>]` · `test unresolve <testId>` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
+- **Test insights** (Playwright and Vitest tests, not snapshot tests): `test-insights [--suite <name>] [--time-zone <iana>]` (each suite's runs, median run duration, time saved per run and this month, what balancing would save a suite that doesn't) · `test-run list [--suite <name>] [--branch <b>]` (CI runs, newest first: duration, shards, balancing, time saved) · `test-case list --ranking slowest-files|slowest-tests|flaky|failing [--suite <name>] [--variant <name>]` · `test-case get <testCaseId>` (last 90 days, day by day) · `test-case runs <testCaseId> [--result passed|failed|flaky|skipped]` · `test-case variants [--suite <name>]` (the Playwright or Vitest projects `--variant` takes)
 - **Snapshot test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
 - **Project**: `project get` · `project update [--name …] [--summary-check …] [--default-user-level …] [--ignore-changes true|false] [--deployments true|false] …` · `project transfer --to <slug>` · `project contributor list|set|remove` · `project deployments [--environment preview|production] [--status pending|ready|error] [--external true|false] [--branch …] [--commit …]` · `project domain get|set <domain>`
 - **Project tokens**: `project token list` · `project token create --name <name> [--permissions <p…>] [--expire-at <iso> | --expires-in <days>]` · `project token revoke <tokenId>` · `account project-token list|revoke` · `account project-token create --projects <name…> --name <name> […]` (one token for several projects)
@@ -113,8 +121,16 @@ humans, not CI.
 List commands (`build list`, `test list`, `change list`, `account member
 list`, `project contributor list`, `project deployments`, `automation list`,
 `automation runs`,
-`account invite list`, `account audit-log`, `webhook delivery list`) follow
-pagination up to `--limit` (default 100).
+`account invite list`, `account audit-log`, `webhook delivery list`,
+`test-run list`, `test-case runs`) follow pagination up to `--limit` (default
+100). `test-case list` returns the first 50 of a ranking, over the last 30
+days, with `totalCount`.
+
+Test insights durations read like the app's (`1m 32s`) in text and stay in
+milliseconds (`durationMs`, `meanDurationMs`, `savedThisMonthMs`…) in `--json`.
+A negative saving means balancing cost time. `test-insights` starts the month
+of `savedThisMonthMs` in UTC; pass `--time-zone <iana>` to match the page,
+which uses the viewer's time zone.
 
 An `<anchor>` pins a comment to part of the screenshot, in normalized 0-1
 coordinates (`0.62,0.34` is 62% across, 34% down). Use `--anchor-area
@@ -170,6 +186,26 @@ ARGOS_TOKEN=<project-token> argos test get <testId> --json          # flakiness,
 ARGOS_TOKEN=<project-token> argos test changes <testId> --json      # occurrences + diff/base/head URLs per change
 # a change with occurrences > 1 that nothing in the UI explains is flaky:
 argos change ignore <changeId> --token <pat> --project owner/project
+```
+
+Find why CI is slow. `test-insights` gives each suite's median run and what
+balancing its shards saves, or would save; the slowest files and tests are what
+to speed up:
+
+```bash
+ARGOS_TOKEN=<project-token> argos test-insights --json              # suites[]: medianDurationMs, balancedRuns, potentialSavingMs
+ARGOS_TOKEN=<project-token> argos test-run list --suite e2e --limit 20 --json   # recent runs: durationMs, fastestShardMs, balancingSavingMs
+ARGOS_TOKEN=<project-token> argos test-case list --ranking slowest-files --json
+```
+
+Fix a flaky or failing Playwright or Vitest test, then check the fix held. A
+flaky run passed on a retry; a failed one failed on every attempt:
+
+```bash
+ARGOS_TOKEN=<project-token> argos test-case list --ranking flaky --json   # or failing; testCases[].id, flakyRate, lastFlakyOn
+ARGOS_TOKEN=<project-token> argos test-case runs <testCaseId> --result flaky --json   # branch, commit, CI run of each
+# after the fix lands:
+ARGOS_TOKEN=<project-token> argos test-case get <testCaseId> --json      # days[]: flakyCount, failedCount, meanDurationMs
 ```
 
 Mark a flaky snapshot test as resolved once the fix lands. Pass the commit

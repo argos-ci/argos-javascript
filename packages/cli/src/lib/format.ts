@@ -66,6 +66,17 @@ type WebhookDeliveryDetail =
 /** A deployment as returned by `listProjectDeployments`; it has no named schema. */
 export type ProjectDeployment =
   ArgosAPISchema.operations["listProjectDeployments"]["responses"][200]["content"]["application/json"]["results"][number];
+type TestInsights = ArgosAPISchema.components["schemas"]["TestInsights"];
+type TestSuiteInsights =
+  ArgosAPISchema.components["schemas"]["TestSuiteInsights"];
+type TestRun = ArgosAPISchema.components["schemas"]["TestRun"];
+type TestCaseRanking = ArgosAPISchema.components["schemas"]["TestCaseRanking"];
+type RankedTestCase = ArgosAPISchema.components["schemas"]["RankedTestCase"];
+type TestCaseDetails = ArgosAPISchema.components["schemas"]["TestCaseDetails"];
+type TestCaseRun = ArgosAPISchema.components["schemas"]["TestCaseRun"];
+/** The rankings `listTestCases` takes, as the `--ranking` flag names them. */
+export type TestCaseRankingName =
+  ArgosAPISchema.operations["listTestCases"]["parameters"]["query"]["ranking"];
 
 /** Render a scalar, using `-` for empty values. */
 export function formatValue(value: string | number | null | undefined): string {
@@ -1354,6 +1365,535 @@ export function formatMediaVersions(versions: MediaVersion[]): string {
     .filter((line): line is string => line !== null)
     .slice(0, -1)
     .join("\n");
+}
+
+const MS_PER_SECOND = 1000;
+const MS_PER_MINUTE = 60 * MS_PER_SECOND;
+const MS_PER_HOUR = 60 * MS_PER_MINUTE;
+
+/**
+ * A duration the way the Argos app writes it: "850ms", "3.2s", "42s", "1m 32s",
+ * "2h 5m". A negative one, such as the time balancing cost, keeps its sign, and
+ * `null` reads `-`.
+ */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) {
+    return "-";
+  }
+  const total = Math.round(Math.abs(ms));
+  const sign = ms < 0 && total > 0 ? "-" : "";
+  if (total > 0 && total < MS_PER_SECOND) {
+    return `${sign}${total}ms`;
+  }
+  if (total < 10 * MS_PER_SECOND) {
+    // Drop a trailing ".0" so whole seconds read as "3s", not "3.0s".
+    return `${sign}${Number((total / MS_PER_SECOND).toFixed(1))}s`;
+  }
+  if (total < MS_PER_MINUTE) {
+    return `${sign}${Math.round(total / MS_PER_SECOND)}s`;
+  }
+  if (total < MS_PER_HOUR) {
+    const minutes = Math.floor(total / MS_PER_MINUTE);
+    const seconds = Math.round((total % MS_PER_MINUTE) / MS_PER_SECOND);
+    // Rounding can land on a full minute; carry it instead of showing "60s".
+    return seconds === 60 || seconds === 0
+      ? `${sign}${seconds === 60 ? minutes + 1 : minutes}m`
+      : `${sign}${minutes}m ${seconds}s`;
+  }
+  const hours = Math.floor(total / MS_PER_HOUR);
+  const minutes = Math.round((total % MS_PER_HOUR) / MS_PER_MINUTE);
+  return minutes === 60 || minutes === 0
+    ? `${sign}${minutes === 60 ? hours + 1 : hours}h`
+    : `${sign}${hours}h ${minutes}m`;
+}
+
+/**
+ * A share from 0 to 1 as a percentage with two significant digits, as the app
+ * shows rates: a rare flake reads "0.26%", not "0%".
+ */
+function formatPercent(ratio: number | null | undefined): string {
+  if (ratio === null || ratio === undefined) {
+    return "-";
+  }
+  return ratio.toLocaleString("en-US", {
+    style: "percent",
+    maximumSignificantDigits: 2,
+  });
+}
+
+function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+/** "1 run", "3 runs". */
+function formatRuns(count: number, noun = "run"): string {
+  return `${formatCount(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** An instant to the minute, in UTC: "2026-12-18 14:02". */
+function formatUtcMinute(iso: string): string {
+  return new Date(iso).toISOString().slice(0, 16).replace("T", " ");
+}
+
+/** A commit SHA cut to the length Git shows. */
+function formatShortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
+
+type TableColumn = { header: string; align?: "left" | "right" };
+
+/**
+ * Lay rows out in aligned columns under a header. The last column is not padded,
+ * so put the one of variable length, such as a test name, last.
+ */
+export function formatTable(columns: TableColumn[], rows: string[][]): string {
+  const widths = columns.map((column, index) =>
+    Math.max(column.header.length, ...rows.map((row) => row[index]!.length)),
+  );
+  const formatRow = (cells: string[]) =>
+    cells
+      .map((cell, index) =>
+        columns[index]!.align === "right"
+          ? cell.padStart(widths[index]!)
+          : cell.padEnd(widths[index]!),
+      )
+      .join("  ")
+      .trimEnd();
+  return [
+    formatRow(columns.map((column) => column.header)),
+    ...rows.map(formatRow),
+  ].join("\n");
+}
+
+/**
+ * Below this, the time balancing saves a run is noise: the app shows "No change".
+ * See `MIN_SAVING_PER_RUN_MS` in the Argos app.
+ */
+const MIN_SAVING_PER_RUN_MS = 1000;
+
+/** The runners Argos balances the shards of. */
+const BALANCING_FRAMEWORKS = new Set(["playwright", "vitest"]);
+
+/** The time balancing saves a median run of the suite, `null` when unknown. */
+function getSavingPerRunMs(suite: TestSuiteInsights): number | null {
+  const runs = suite.balancedRuns;
+  if (!runs) {
+    return null;
+  }
+  const savingMs = runs.durationWithoutBalancingMs - runs.durationMs;
+  return Math.abs(savingMs) < MIN_SAVING_PER_RUN_MS ? 0 : savingMs;
+}
+
+/**
+ * What balancing would save a run of a suite that doesn't balance, as the app
+ * offers it: `null` when the suite balances, or when the saving is negligible.
+ */
+function getPotentialSavingPerRunMs(suite: TestSuiteInsights): number | null {
+  if (
+    suite.balanced ||
+    suite.potentialSavingRunCount === 0 ||
+    !BALANCING_FRAMEWORKS.has(suite.framework)
+  ) {
+    return null;
+  }
+  const perRunMs = suite.potentialSavingMs / suite.potentialSavingRunCount;
+  return perRunMs < MIN_SAVING_PER_RUN_MS ? null : perRunMs;
+}
+
+/** What balancing does to a suite, or would do, in a sentence. */
+function formatSuiteBalancing(suite: TestSuiteInsights): string | null {
+  const name = sanitizeTerminalText(suite.name);
+  const runs = suite.balancedRuns;
+  if (runs) {
+    const since = suite.balancedSince
+      ? ` since ${suite.balancedSince.slice(0, 10)}`
+      : "";
+    const before = suite.runsBeforeBalancing
+      ? ` Before, the median of ${formatRuns(suite.runsBeforeBalancing.count)} was ${formatDuration(suite.runsBeforeBalancing.durationMs)}.`
+      : "";
+    return `${name} balances its shards${since}: the median of ${formatRuns(runs.count, "balanced run")} is ${formatDuration(runs.durationMs)}, against ${formatDuration(runs.durationWithoutBalancingMs)} without balancing (estimate).${before}`;
+  }
+  if (suite.balanced) {
+    return `${name} balances only some of its shards: no estimate of what it saves until a run balances every shard.`;
+  }
+  const perRunMs = getPotentialSavingPerRunMs(suite);
+  if (perRunMs === null) {
+    return null;
+  }
+  return `${name} doesn't balance its shards: balancing would save about ${formatDuration(perRunMs)} a run, up to ${formatDuration(suite.potentialSavingMs)} across ${formatRuns(suite.potentialSavingRunCount)}. Add \`balancing: true\` to the Argos reporter and keep running shards with --shard.`;
+}
+
+/**
+ * A project's test insights: a row per suite with the figures at the top of the
+ * Test insights page, then what balancing saves each suite, or would save it.
+ */
+export function formatTestInsights(
+  insights: TestInsights,
+  context: { project: string; timeZone: string; suite?: string | undefined },
+): string {
+  const { suites } = insights;
+  const header = [
+    `Test insights for ${context.project}`,
+    `Last 30 days, today included. Days and months start in ${context.timeZone}.`,
+  ];
+  if (suites.length === 0) {
+    return [
+      ...header,
+      "",
+      context.suite
+        ? `No runs of the suite "${sanitizeTerminalText(context.suite)}" in the last 30 days.`
+        : "No Playwright or Vitest runs in the last 30 days. Upload test reports from CI to see them.",
+    ].join("\n");
+  }
+  const table = formatTable(
+    [
+      { header: "Suite" },
+      { header: "Runner" },
+      { header: "Runs", align: "right" },
+      { header: "Median run", align: "right" },
+      { header: "Saved per run", align: "right" },
+      { header: "Saved this month", align: "right" },
+      { header: "Flaky rate", align: "right" },
+    ],
+    suites.map((suite) => {
+      const savingMs = getSavingPerRunMs(suite);
+      return [
+        sanitizeTerminalText(suite.name),
+        sanitizeTerminalText(suite.framework),
+        formatCount(suite.runCount),
+        formatDuration(suite.medianDurationMs),
+        savingMs === 0 ? "no change" : formatDuration(savingMs),
+        suite.balanced ? formatDuration(suite.savedThisMonthMs) : "-",
+        suite.testCount > 0
+          ? formatPercent(suite.flakyTestCount / suite.testCount)
+          : "-",
+      ];
+    }),
+  );
+  const notes = suites
+    .map(formatSuiteBalancing)
+    .filter((note): note is string => note !== null);
+  return [
+    ...header,
+    "",
+    table,
+    ...(notes.length > 0 ? ["", ...notes] : []),
+  ].join("\n");
+}
+
+/** What balancing saved a run, or would have saved it. */
+function formatRunSaving(run: TestRun): string {
+  if (run.balancingSavingMs === null) {
+    return "-";
+  }
+  return run.balancing === "off"
+    ? `would save ${formatDuration(run.balancingSavingMs)}`
+    : formatDuration(run.balancingSavingMs);
+}
+
+/** The tests a run's shards left out or ran twice, which skew its duration. */
+function formatRunIssues(run: TestRun): string {
+  return [
+    run.unrunTestCount ? `${formatCount(run.unrunTestCount)} left out` : null,
+    run.duplicateTestCount
+      ? `${formatCount(run.duplicateTestCount)} ran twice`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+export function formatTestRuns(runs: TestRun[]): string {
+  if (runs.length === 0) {
+    return "No test runs found.";
+  }
+  const showsIssues = runs.some((run) => formatRunIssues(run) !== "");
+  const table = formatTable(
+    [
+      { header: "Date (UTC)" },
+      { header: "Suite" },
+      { header: "Branch" },
+      { header: "Commit" },
+      { header: "Shards", align: "right" },
+      { header: "Duration", align: "right" },
+      { header: "Fastest shard", align: "right" },
+      { header: "Balancing" },
+      { header: "Time saved", align: "right" },
+      ...(showsIssues ? [{ header: "Tests" }] : []),
+    ],
+    runs.map((run) => [
+      formatUtcMinute(run.createdAt),
+      sanitizeTerminalText(run.suite),
+      sanitizeTerminalText(run.branch),
+      formatShortSha(run.commit),
+      formatCount(run.shardCount),
+      formatDuration(run.durationMs),
+      formatDuration(run.fastestShardMs),
+      run.balancing ?? "-",
+      formatRunSaving(run),
+      ...(showsIssues ? [formatRunIssues(run)] : []),
+    ]),
+  );
+  return [`Test runs (${runs.length})`, "", table].join("\n");
+}
+
+/**
+ * Which test it is: its file, describe blocks and title, then the Playwright or
+ * Vitest project it runs in. A test file is its path alone.
+ */
+function formatTestCaseLabel(testCase: {
+  file: string;
+  titlePath: string[];
+  variant: string | null;
+}): string {
+  const label = [testCase.file, ...testCase.titlePath]
+    .map(sanitizeTerminalText)
+    .join(" › ");
+  return testCase.variant
+    ? `${label} [${sanitizeTerminalText(testCase.variant)}]`
+    : label;
+}
+
+/** Below this, a change of duration is more likely noise than a trend. */
+const MIN_DURATION_CHANGE = 0.05;
+
+function formatDurationChange(change: number | null): string {
+  if (change === null) {
+    return "-";
+  }
+  if (Math.abs(change) < MIN_DURATION_CHANGE) {
+    return "stable";
+  }
+  const percent = Math.abs(change).toLocaleString("en-US", {
+    style: "percent",
+  });
+  return `${percent} ${change > 0 ? "slower" : "faster"}`;
+}
+
+/** "3 of 120". */
+function formatCountOfRuns(count: number, runCount: number): string {
+  return `${formatCount(count)} of ${formatCount(runCount)}`;
+}
+
+const RANKINGS: Record<
+  TestCaseRankingName,
+  {
+    title: string;
+    noun: string;
+    empty: string;
+    columns: TableColumn[];
+    cells: (testCase: RankedTestCase) => string[];
+  }
+> = {
+  "slowest-files": {
+    title: "Slowest files",
+    noun: "File",
+    empty:
+      "No durations yet: files are ranked once their tests pass on their first attempt.",
+    columns: [
+      { header: "Mean duration", align: "right" },
+      { header: "Trend (7d)" },
+      { header: "Runs", align: "right" },
+    ],
+    cells: (testCase) => [
+      formatDuration(testCase.meanDurationMs),
+      formatDurationChange(testCase.durationChange),
+      formatCount(testCase.runCount),
+    ],
+  },
+  "slowest-tests": {
+    title: "Slowest tests",
+    noun: "Test",
+    empty:
+      "No durations yet: tests are ranked once they pass on their first attempt.",
+    columns: [
+      { header: "Mean duration", align: "right" },
+      { header: "Trend (7d)" },
+      { header: "Runs", align: "right" },
+    ],
+    cells: (testCase) => [
+      formatDuration(testCase.meanDurationMs),
+      formatDurationChange(testCase.durationChange),
+      formatCount(testCase.runCount),
+    ],
+  },
+  flaky: {
+    title: "Flaky tests",
+    noun: "Test",
+    empty: "No flaky tests: no test passed on a retry in the last 30 days.",
+    columns: [
+      { header: "Flaky runs", align: "right" },
+      { header: "Flaky rate", align: "right" },
+      { header: "Last flaky" },
+    ],
+    cells: (testCase) => [
+      formatCountOfRuns(testCase.flakyCount, testCase.runCount),
+      formatPercent(testCase.flakyRate),
+      formatValue(testCase.lastFlakyOn),
+    ],
+  },
+  failing: {
+    title: "Failing tests",
+    noun: "Test",
+    empty: "No failing tests: no test failed in the last 30 days.",
+    columns: [
+      { header: "Failed runs", align: "right" },
+      { header: "Failure rate", align: "right" },
+      { header: "Last failed" },
+    ],
+    cells: (testCase) => [
+      formatCountOfRuns(testCase.failedCount, testCase.runCount),
+      formatPercent(testCase.failureRate),
+      formatValue(testCase.lastFailedOn),
+    ],
+  },
+};
+
+/** A ranking of the Test insights page, as a table. */
+export function formatTestCaseRanking(
+  ranking: TestCaseRanking,
+  name: TestCaseRankingName,
+): string {
+  const { title, noun, empty, columns, cells } = RANKINGS[name];
+  if (ranking.testCases.length === 0) {
+    return empty;
+  }
+  const shown = ranking.testCases.length;
+  const lines = [`${title} (${formatCount(ranking.totalCount)}), last 30 days`];
+  if (ranking.totalCount > shown) {
+    lines.push(
+      `Showing the first ${formatCount(shown)} of ${formatCount(ranking.totalCount)}.`,
+    );
+  }
+  const table = formatTable(
+    [{ header: "ID" }, ...columns, { header: noun }],
+    ranking.testCases.map((testCase) => [
+      testCase.id,
+      ...cells(testCase),
+      formatTestCaseLabel(testCase),
+    ]),
+  );
+  return [...lines, "", table].join("\n");
+}
+
+export function formatTestCaseVariants(variants: string[]): string {
+  if (variants.length === 0) {
+    return "No variants: no test ran in a Playwright or Vitest project in the last 30 days.";
+  }
+  return [
+    `Variants (${variants.length})`,
+    "",
+    ...variants.map(sanitizeTerminalText),
+  ].join("\n");
+}
+
+/** The days a test's history shows before pointing at `--json`. */
+const SHOWN_DAY_COUNT = 14;
+
+/** The days a test ran, newest first, up to {@link SHOWN_DAY_COUNT}. */
+function formatTestCaseDays(days: TestCaseDetails["days"]): string[] {
+  const daysWithRuns = days.filter((day) => day.runCount > 0).reverse();
+  if (daysWithRuns.length === 0) {
+    return [];
+  }
+  const shown = daysWithRuns.slice(0, SHOWN_DAY_COUNT);
+  const title =
+    shown.length < daysWithRuns.length
+      ? `Days with runs, newest first (${shown.length} of ${daysWithRuns.length}, --json has every day)`
+      : "Days with runs, newest first";
+  return [
+    "",
+    title,
+    formatTable(
+      [
+        { header: "Date (UTC)" },
+        { header: "Runs", align: "right" },
+        { header: "Passed", align: "right" },
+        { header: "Flaky", align: "right" },
+        { header: "Failed", align: "right" },
+        { header: "Mean duration", align: "right" },
+      ],
+      shown.map((day) => [
+        day.date,
+        formatCount(day.runCount),
+        formatCount(day.passedCount),
+        formatCount(day.flakyCount),
+        formatCount(day.failedCount),
+        formatDuration(day.meanDurationMs),
+      ]),
+    ),
+  ];
+}
+
+/** A test and its figures over the last 90 days, as its page shows them. */
+export function formatTestCase(testCase: TestCaseDetails): string {
+  const isFile = testCase.titlePath.length === 0;
+  const lines = [
+    isFile ? `Test file ${testCase.id}` : `Test ${testCase.id}`,
+    `File: ${sanitizeTerminalText(testCase.file)}`,
+  ];
+  if (!isFile) {
+    lines.push(
+      `Title: ${testCase.titlePath.map(sanitizeTerminalText).join(" › ")}`,
+    );
+  }
+  lines.push(
+    `Variant: ${formatValue(testCase.variant && sanitizeTerminalText(testCase.variant))}`,
+    `Suites: ${formatValue(testCase.suites.map(sanitizeTerminalText).join(", "))}`,
+    "",
+    "Last 90 days",
+    `Runs: ${formatCount(testCase.runCount)}`,
+    `Mean duration: ${formatDuration(testCase.meanDurationMs)} (runs that passed on their first attempt)`,
+    `Flaky rate: ${formatPercent(testCase.flakyRate)} (${formatRuns(testCase.flakyCount)} passed on a retry)`,
+    `Failure rate: ${formatPercent(testCase.failureRate)} (${formatRuns(testCase.failedCount)} failed on every attempt)`,
+    ...formatTestCaseDays(testCase.days),
+    "",
+    `URL: ${testCase.url}`,
+  );
+  return lines.join("\n");
+}
+
+/** The CI run a test ran in: its ID, and the attempt when it was retried. */
+function formatCiRun(run: {
+  runId: string | null;
+  runAttempt: number | null;
+}): string {
+  if (!run.runId) {
+    return "-";
+  }
+  const runId = sanitizeTerminalText(run.runId);
+  return run.runAttempt && run.runAttempt > 1
+    ? `${runId} (attempt ${run.runAttempt})`
+    : runId;
+}
+
+export function formatTestCaseRuns(runs: TestCaseRun[]): string {
+  if (runs.length === 0) {
+    return "No runs found.";
+  }
+  const table = formatTable(
+    [
+      { header: "Date (UTC)" },
+      { header: "Result" },
+      { header: "Duration", align: "right" },
+      { header: "Attempts", align: "right" },
+      { header: "Suite" },
+      { header: "Branch" },
+      { header: "Commit" },
+      { header: "CI run" },
+    ],
+    runs.map((run) => [
+      formatUtcMinute(run.createdAt),
+      run.result,
+      run.result === "skipped" ? "-" : formatDuration(run.durationMs),
+      formatCount(run.attempts),
+      sanitizeTerminalText(run.suite),
+      sanitizeTerminalText(run.branch),
+      formatShortSha(run.commit),
+      formatCiRun(run),
+    ]),
+  );
+  return [`Runs (${runs.length})`, "", table].join("\n");
 }
 
 /**
