@@ -803,7 +803,7 @@ export interface paths {
          * Get test durations
          * @description Get the expected duration of each file or test of a project, to split a run's shards by duration.
          *
-         *     Send the `name` and `parallel.nonce` of the shards' test reports: the first request or report creates the run. Every shard reads the full days before the day it was created, which no longer change, so all shards get the same durations and compute the same split.
+         *     Send the `name` and `parallel.nonce` of the shards' test reports: the first request or report creates the run. The first request of a suite on a commit sets its durations, so balancing starts on the commit after the first report. Every later request on the commit gets the same ones: all shards compute the same split, and a job run again with a new nonce gets the tests it ran.
          *
          *     Argos doesn't serve durations to tokenless authentication: they name the tests of a project that may be private.
          */
@@ -1329,7 +1329,7 @@ export interface paths {
         };
         /**
          * List a project's events
-         * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready, resolved tests regressing. Each event has the same shape as the body of a webhook request.
+         * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready, resolved snapshot tests regressing. Each event has the same shape as the body of a webhook request.
          *
          *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some were deleted before you read them.
          *
@@ -1373,7 +1373,7 @@ export interface paths {
         };
         /**
          * List a build's screenshot diffs
-         * @description List the screenshot diffs of a build, with pagination. Each diff compares a baseline screenshot to the one captured by the build. Each diff also carries its test's flakiness metrics and, when it is a change, its ignore state and occurrence count, so you can tell whether a change is worth reviewing or is just a flaky one. Use `needsReview` to return only the diffs that require review.
+         * @description List the screenshot diffs of a build, with pagination. Each diff compares a baseline screenshot to the one captured by the build. Each diff also carries its snapshot test's flakiness metrics and, when it is a change, its ignore state and occurrence count, so you can tell whether a change is worth reviewing or is just a flaky one. Use `needsReview` to return only the diffs that require review.
          */
         get: operations["listBuildDiffs"];
         put?: never;
@@ -1394,8 +1394,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ignore a test change
-         * @description Ignore a test change so its diffs no longer require review and are automatically approved on future builds. Use it to silence a change that has been identified as flaky.
+         * Ignore a change of a snapshot test
+         * @description Ignore a change so its diffs no longer require review and are automatically approved on future builds. Use it to silence a change that has been identified as flaky.
          */
         post: operations["ignoreChange"];
         delete?: never;
@@ -1414,8 +1414,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unignore a test change
-         * @description Stop ignoring a test change so its diffs require review again on future builds.
+         * Unignore a change of a snapshot test
+         * @description Stop ignoring a change so its diffs require review again on future builds.
          */
         post: operations["unignoreChange"];
         delete?: never;
@@ -1510,13 +1510,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Subscribe to a test
-         * @description Start receiving notifications about a test: new comments, and a regression once it is resolved. Clears a previous explicit unsubscription.
+         * Subscribe to a snapshot test
+         * @description Start receiving notifications about a snapshot test: new comments, and a regression once it is resolved. Clears a previous explicit unsubscription.
          */
         post: operations["subscribeTest"];
         /**
-         * Unsubscribe from a test
-         * @description Stop receiving notifications about a test. Recorded as an intentional unsubscription, so Argos will not auto-subscribe you to it again.
+         * Unsubscribe from a snapshot test
+         * @description Stop receiving notifications about a snapshot test. Recorded as an intentional unsubscription, so Argos will not auto-subscribe you to it again.
          */
         delete: operations["unsubscribeTest"];
         options?: never;
@@ -1692,10 +1692,130 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a project's tests
-         * @description List the tests currently running in a project, flakiest first. A test is listed when it appeared in the latest auto-approved build of its build name. Tests that were deleted, renamed or skipped drop out. Use it to find what to stabilise: the first page is the project's flakiness backlog.
+         * List a project's snapshot tests
+         * @description List the snapshot tests currently running in a project, flakiest first: those in the latest auto-approved build of their build name. Deleted, renamed or skipped ones drop out. Use it to find what to stabilise: the first page is the project's flakiness backlog.
          */
         get: operations["listTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a project's test insights
+         * @description Find how long each Playwright or Vitest suite of a project takes in CI, and whether balancing its shards pays off: what it saved this month, or what it would save a suite that doesn't balance. The figures at the top of the Test insights page, over the last 30 days. Its slowest, flaky and failing tests are in `listTestCases`.
+         */
+        get: operations["getTestInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's test runs
+         * @description List the CI runs of a project's Playwright or Vitest suites, newest first: how long each took, whether it balanced its shards and what that saved. Use it to find the slow runs. Argos keeps runs for 90 days.
+         */
+        get: operations["listTestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's slowest, flaky or failing tests
+         * @description Rank the Playwright and Vitest tests of a project over the last 30 days: the slowest tests or files, to speed up a suite, or the tests that are flaky or failing, to fix them. The rankings of the Test insights page. Then get a test with `getTestCase` for its history. These are the tests your CI runs, not snapshot tests.
+         */
+        get: operations["listTestCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-case-variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the variants of a project's tests
+         * @description List the Playwright or Vitest projects, such as browsers, that a project's tests ran in over the last 30 days. Pass one as `variant` to `listTestCases`.
+         */
+        get: operations["listTestCaseVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-cases/{testCaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a test and its history
+         * @description Get a Playwright or Vitest test of a project, or a test file, with what it did over the last 90 days: its runs, mean duration, flaky rate and failure rate, then day by day. Use it to check that a fix made a test faster or stopped it failing, and `listTestCaseRuns` for its runs one by one.
+         */
+        get: operations["getTestCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/test-cases/{testCaseId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a test's runs
+         * @description List the runs of a Playwright or Vitest test, or of a test file, over the last 90 days, newest first: its result, how long it took, and the suite, branch, commit and CI run. Use it to find when a test started failing, or to check it passes since a fix.
+         */
+        get: operations["listTestCaseRuns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1776,8 +1896,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a test and its flakiness metrics
-         * @description Get a test with its flakiness metrics over a period: how many auto-approved builds ran it, how many times it changed, and whether the same change keeps coming back. The metrics also come bucketed over time, so you can tell a test that has always been flaky from one that started recently. Pair it with `listTestChanges` to see what actually keeps changing.
+         * Get a snapshot test and its flakiness metrics
+         * @description Get a snapshot test with its flakiness metrics over a period: how many auto-approved builds ran it, how many times it changed, and whether the same change keeps coming back. The metrics also come bucketed over time, so you can tell whether it has always been flaky or started recently. Pair it with `listTestChanges` to see what actually keeps changing.
          */
         get: operations["getTest"];
         put?: never;
@@ -1796,8 +1916,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a test's changes
-         * @description List the distinct changes a test produced over a period, the ones that came back most often first. Each change is one exact visual difference, with how many times it reappeared, whether it is ignored, and the diff of its latest occurrence, so you can look at what moved. A change that keeps reappearing while nothing in the UI changed is a flaky one: fix what makes it unstable, or silence it with `ignoreChange`.
+         * List a snapshot test's changes
+         * @description List the distinct changes a snapshot test produced over a period, the ones that came back most often first. Each change is one exact visual difference, with how many times it reappeared, whether it is ignored, and the diff of its latest occurrence, so you can look at what moved. A change that keeps reappearing while nothing in the UI changed is a flaky one: fix what makes it unstable, or silence it with `ignoreChange`.
          */
         get: operations["listTestChanges"];
         put?: never;
@@ -1818,8 +1938,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resolve a test
-         * @description Mark a flaky test as fixed. When a later reference build containing the fix captures one of its recurring changes again, or the test keeps changing as often as before the fix, Argos marks the test as regressed and notifies the users following it. You start following it. Pass the commit carrying the fix so builds that don't contain it yet can't regress the test; without one, any reference build from now on can. Resolving again replaces the previous resolution. A merged pull request whose description says `Fixes <test id>` resolves the test in its merge commit.
+         * Resolve a snapshot test
+         * @description Mark a flaky snapshot test as fixed. When a later reference build containing the fix captures one of its recurring changes again, or it keeps changing as often as before the fix, Argos marks it as regressed and notifies the users following it. You start following it. Pass the commit carrying the fix so builds that don't contain it yet can't regress the snapshot test; without one, any reference build from now on can. Resolving again replaces the previous resolution. A merged pull request whose description says `Fixes <test id>` resolves the snapshot test in its merge commit.
          */
         post: operations["resolveTest"];
         delete?: never;
@@ -1838,8 +1958,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unresolve a test
-         * @description Mark a test as not fixed: Argos stops watching it for regressions. Does nothing when the test is not resolved.
+         * Unresolve a snapshot test
+         * @description Mark a snapshot test as not fixed: Argos stops watching it for regressions. Does nothing when it is not resolved.
          */
         post: operations["unresolveTest"];
         delete?: never;
@@ -1856,14 +1976,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the comments on a test
-         * @description List the comments on a test.
+         * List the comments on a snapshot test
+         * @description List the comments on a snapshot test.
          */
         get: operations["listTestComments"];
         put?: never;
         /**
-         * Post a comment (or reply) on a test
-         * @description Post a comment on a test. Start a new thread, or reply to an existing one with `threadId`.
+         * Post a comment (or reply) on a snapshot test
+         * @description Post a comment on a snapshot test. Start a new thread, or reply to an existing one with `threadId`.
          */
         post: operations["createTestComment"];
         delete?: never;
@@ -1880,22 +2000,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a single comment on a test
-         * @description Retrieve a single comment on a test by its ID.
+         * Get a single comment on a snapshot test
+         * @description Retrieve a single comment on a snapshot test by its ID.
          */
         get: operations["getTestComment"];
         put?: never;
         post?: never;
         /**
-         * Delete a comment on a test
-         * @description Delete a comment on a test. Only the comment's author can delete it.
+         * Delete a comment on a snapshot test
+         * @description Delete a comment on a snapshot test. Only the comment's author can delete it.
          */
         delete: operations["deleteTestComment"];
         options?: never;
         head?: never;
         /**
-         * Update a comment on a test
-         * @description Update the body of a comment on a test. Only the comment's author can edit it.
+         * Update a comment on a snapshot test
+         * @description Update the body of a comment on a snapshot test. Only the comment's author can edit it.
          */
         patch: operations["updateTestComment"];
         trace?: never;
@@ -1910,13 +2030,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add an emoji reaction to a comment on a test
-         * @description Add an emoji reaction to a comment on a test, on behalf of the authenticated user.
+         * Add an emoji reaction to a comment on a snapshot test
+         * @description Add an emoji reaction to a comment on a snapshot test, on behalf of the authenticated user.
          */
         post: operations["addTestCommentReaction"];
         /**
-         * Remove an emoji reaction from a comment on a test
-         * @description Remove an emoji reaction previously added by the authenticated user from a comment on a test.
+         * Remove an emoji reaction from a comment on a snapshot test
+         * @description Remove an emoji reaction previously added by the authenticated user from a comment on a snapshot test.
          */
         delete: operations["removeTestCommentReaction"];
         options?: never;
@@ -1934,8 +2054,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a test comment thread as resolved
-         * @description Mark a comment thread on a test as resolved.
+         * Mark a snapshot test comment thread as resolved
+         * @description Mark a comment thread on a snapshot test as resolved.
          */
         post: operations["resolveTestCommentThread"];
         delete?: never;
@@ -1954,8 +2074,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reopen a resolved test comment thread
-         * @description Reopen a previously resolved comment thread on a test.
+         * Reopen a resolved snapshot test comment thread
+         * @description Reopen a previously resolved comment thread on a snapshot test.
          */
         post: operations["unresolveTestCommentThread"];
         delete?: never;
@@ -1974,13 +2094,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Subscribe to a test comment thread's notifications
-         * @description Subscribe the authenticated user to a comment thread on a test to receive notifications about new replies.
+         * Subscribe to a snapshot test comment thread's notifications
+         * @description Subscribe the authenticated user to a comment thread on a snapshot test to receive notifications about new replies.
          */
         post: operations["subscribeTestCommentThread"];
         /**
-         * Unsubscribe from a test comment thread's notifications
-         * @description Unsubscribe the authenticated user from a test comment thread's notifications.
+         * Unsubscribe from a snapshot test comment thread's notifications
+         * @description Unsubscribe the authenticated user from a snapshot test comment thread's notifications.
          */
         delete: operations["unsubscribeTestCommentThread"];
         options?: never;
@@ -2241,7 +2361,7 @@ export interface webhooks {
         put?: never;
         /**
          * test.regressed
-         * @description A resolved test flakes again in a reference build containing its fix. Argos sends it to the webhooks subscribed to `test.regressed`. The body is also an item of the events feed.
+         * @description A resolved snapshot flakes again in a reference build containing its fix. Argos sends it to the webhooks subscribed to `test.regressed`. The body is also an item of the events feed.
          */
         post: {
             parameters: {
@@ -2295,7 +2415,7 @@ export interface components {
          * @description What a project API key can do on its projects:
          *     - `builds:write`: Create, update and finalize builds and their screenshots, and upload test reports.
          *     - `deployments:write`: Create and finalize deployments.
-         *     - `projects:read`: Read builds, screenshot diffs, tests and deployments.
+         *     - `projects:read`: Read builds, screenshot diffs, snapshots, deployments and test runs.
          *     - `media:read`: Read the images and videos uploaded to the projects.
          *     - `media:write`: Upload images and videos, and delete the ones already uploaded.
          * @enum {string}
@@ -2575,7 +2695,7 @@ export interface components {
                     } | {
                         /** @constant */
                         type: "test-name";
-                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                         value: string;
                     } | {
                         /** @constant */
@@ -2586,7 +2706,7 @@ export interface components {
                         /** @constant */
                         type: "build-screenshot-count";
                         /**
-                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
                          * @enum {string}
                          */
                         status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -2635,7 +2755,7 @@ export interface components {
                         } | {
                             /** @constant */
                             type: "test-name";
-                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                             value: string;
                         }) | {
                             glob: {
@@ -2711,7 +2831,7 @@ export interface components {
                     } | {
                         /** @constant */
                         type: "test-name";
-                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                         value: string;
                     } | {
                         /** @constant */
@@ -2722,7 +2842,7 @@ export interface components {
                         /** @constant */
                         type: "build-screenshot-count";
                         /**
-                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
                          * @enum {string}
                          */
                         status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -2771,7 +2891,7 @@ export interface components {
                         } | {
                             /** @constant */
                             type: "test-name";
-                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                             value: string;
                         }) | {
                             glob: {
@@ -2873,11 +2993,11 @@ export interface components {
             };
         };
         /**
-         * @description What runs a rule. `build.completed`: a build finished comparing its screenshots. `build.reviewed`: someone submitted a review of a build. `test.regressed`: a test marked as fixed changed again. `schedule`: a time `trigger.schedule` sets, to send a summary of the project's activity.
+         * @description What runs a rule. `build.completed`: a build finished comparing its screenshots. `build.reviewed`: someone submitted a review of a build. `test.regressed`: a snapshot test marked as fixed changed again. `schedule`: a time `trigger.schedule` sets, to send a summary of the project's activity.
          * @enum {string}
          */
         AutomationEvent: "build.completed" | "build.reviewed" | "test.regressed" | "schedule";
-        /** @description A condition on the build, its review, or the test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
+        /** @description A condition on the build, its review, or the snapshot test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
         AutomationCondition: ({
             /** @constant */
             type: "build-branch";
@@ -2910,7 +3030,7 @@ export interface components {
         } | {
             /** @constant */
             type: "test-name";
-            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
             value: string;
         } | {
             /** @constant */
@@ -2921,7 +3041,7 @@ export interface components {
             /** @constant */
             type: "build-screenshot-count";
             /**
-             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
              * @enum {string}
              */
             status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -2970,7 +3090,7 @@ export interface components {
             } | {
                 /** @constant */
                 type: "test-name";
-                /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                 value: string;
             }) | {
                 glob: {
@@ -2986,12 +3106,12 @@ export interface components {
          */
         BuildNumber: string;
         /**
-         * @description The test identifier, as returned in a diff's `test.id`
+         * @description The snapshot test identifier, as returned in a diff's `test.id`
          * @example WEB-xf23d
          */
         TestId: string;
         /**
-         * @description `unresolved` when nobody marked the test as fixed. `resolved` when someone did and it has not flaked since. `regressed` when a reference build containing the fix captured one of its recurring changes again, or the test kept changing as often as before the fix.
+         * @description `unresolved` when nobody marked the snapshot test as fixed. `resolved` when someone did and it has not flaked since. `regressed` when a reference build containing the fix captured one of its recurring changes again, or it kept changing as often as before the fix.
          * @enum {string}
          */
         TestResolutionStatus: "unresolved" | "resolved" | "regressed";
@@ -3171,7 +3291,7 @@ export interface components {
                 name: string;
             } | null;
             /**
-             * @description What was done. `team.renamed`: Team renamed. `team.slug_changed`: Team URL changed. `team.deleted`: Team deleted. `member.invited`: Member invited. `invite.cancelled`: Invite cancelled. `invite_link.reset`: Invite link reset. `member.joined`: Member joined. `member.left`: Member left. `member.removed`: Member removed. `member.level_changed`: Member role changed. `team.default_level_changed`: Default access role changed. `domain.added`: Team domain added. `domain.removed`: Team domain removed. `github_sso.enabled`: GitHub SSO enabled. `github_sso.disabled`: GitHub SSO disabled. `saml.enabled`: SAML SSO enabled. `saml.disabled`: SAML SSO disabled. `saml.configured`: SAML configuration changed. `saml.removed`: SAML configuration removed. `auth_method.enforced`: Required sign-in method changed. `scim_token.generated`: SCIM token generated. `scim_token.revoked`: SCIM token revoked. `project_token.created`: Project API key created. `project_token.renamed`: Project API key renamed. `project_token.revoked`: Project API key revoked. `member.access_token_revoked`: Personal API key revoked. `member.app_revoked`: Authorized application revoked. `spend_limit.updated`: Spend limit changed. `subscription.cancelled`: Subscription cancelled. `subscription.resumed`: Subscription resumed. `saml_addon.enabled`: SAML SSO add-on enabled. `saml_addon.disabled`: SAML SSO add-on disabled. `webhook.created`: Webhook created. `webhook.deleted`: Webhook deleted. `slack.disconnected`: Slack disconnected. `discord_channel.connected`: Discord channel connected. `discord_channel.removed`: Discord channel removed. `msteams_channel.connected`: Microsoft Teams channel connected. `msteams_channel.removed`: Microsoft Teams channel removed. `gitlab.connected`: GitLab connected. `gitlab.disconnected`: GitLab disconnected. `static_ip.enabled`: Static IP enabled. `static_ip.disabled`: Static IP disabled. `project.created`: Project created. `project.updated`: Project settings changed. `project.transferred`: Project transferred. `project.deleted`: Project deleted. `project.repository_linked`: Repository linked. `project.repository_unlinked`: Repository unlinked. `project.contributor_added`: Project contributor added. `project.contributor_level_changed`: Project contributor role changed. `project.contributor_removed`: Project contributor removed. `project.domain_updated`: Deployment domain changed. `project.custom_domain_added`: Custom domain added. `project.custom_domain_removed`: Custom domain removed. `automation_rule.created`: Automation created. `automation_rule.updated`: Automation updated. `automation_rule.deactivated`: Automation paused. `automation_rule.activated`: Automation resumed. `automation_rule.deleted`: Automation deleted. `media.deleted`: Media deleted. `files.ignored`: Change ignored. `files.unignored`: Change unignored. `test.resolved`: Test resolved. `test.unresolved`: Test unresolved.
+             * @description What was done. `team.renamed`: Team renamed. `team.slug_changed`: Team URL changed. `team.deleted`: Team deleted. `member.invited`: Member invited. `invite.cancelled`: Invite cancelled. `invite_link.reset`: Invite link reset. `member.joined`: Member joined. `member.left`: Member left. `member.removed`: Member removed. `member.level_changed`: Member role changed. `team.default_level_changed`: Default access role changed. `domain.added`: Team domain added. `domain.removed`: Team domain removed. `github_sso.enabled`: GitHub SSO enabled. `github_sso.disabled`: GitHub SSO disabled. `saml.enabled`: SAML SSO enabled. `saml.disabled`: SAML SSO disabled. `saml.configured`: SAML configuration changed. `saml.removed`: SAML configuration removed. `auth_method.enforced`: Required sign-in method changed. `scim_token.generated`: SCIM token generated. `scim_token.revoked`: SCIM token revoked. `project_token.created`: Project API key created. `project_token.renamed`: Project API key renamed. `project_token.revoked`: Project API key revoked. `member.access_token_revoked`: Personal API key revoked. `member.app_revoked`: Authorized application revoked. `spend_limit.updated`: Spend limit changed. `subscription.cancelled`: Subscription cancelled. `subscription.resumed`: Subscription resumed. `saml_addon.enabled`: SAML SSO add-on enabled. `saml_addon.disabled`: SAML SSO add-on disabled. `webhook.created`: Webhook created. `webhook.deleted`: Webhook deleted. `slack.disconnected`: Slack disconnected. `discord_channel.connected`: Discord channel connected. `discord_channel.removed`: Discord channel removed. `msteams_channel.connected`: Microsoft Teams channel connected. `msteams_channel.removed`: Microsoft Teams channel removed. `gitlab.connected`: GitLab connected. `gitlab.disconnected`: GitLab disconnected. `static_ip.enabled`: Static IP enabled. `static_ip.disabled`: Static IP disabled. `project.created`: Project created. `project.updated`: Project settings changed. `project.transferred`: Project transferred. `project.deleted`: Project deleted. `project.repository_linked`: Repository linked. `project.repository_unlinked`: Repository unlinked. `project.contributor_added`: Project contributor added. `project.contributor_level_changed`: Project contributor role changed. `project.contributor_removed`: Project contributor removed. `project.domain_updated`: Deployment domain changed. `project.custom_domain_added`: Custom domain added. `project.custom_domain_removed`: Custom domain removed. `automation_rule.created`: Automation created. `automation_rule.updated`: Automation updated. `automation_rule.deactivated`: Automation paused. `automation_rule.activated`: Automation resumed. `automation_rule.deleted`: Automation deleted. `media.deleted`: Media deleted. `files.ignored`: Change ignored. `files.unignored`: Change unignored. `test.resolved`: Snapshot resolved. `test.unresolved`: Snapshot unresolved.
              * @enum {string}
              */
             action: "team.renamed" | "team.slug_changed" | "team.deleted" | "member.invited" | "invite.cancelled" | "invite_link.reset" | "member.joined" | "member.left" | "member.removed" | "member.level_changed" | "team.default_level_changed" | "domain.added" | "domain.removed" | "github_sso.enabled" | "github_sso.disabled" | "saml.enabled" | "saml.disabled" | "saml.configured" | "saml.removed" | "auth_method.enforced" | "scim_token.generated" | "scim_token.revoked" | "project_token.created" | "project_token.renamed" | "project_token.revoked" | "member.access_token_revoked" | "member.app_revoked" | "spend_limit.updated" | "subscription.cancelled" | "subscription.resumed" | "saml_addon.enabled" | "saml_addon.disabled" | "webhook.created" | "webhook.deleted" | "slack.disconnected" | "discord_channel.connected" | "discord_channel.removed" | "msteams_channel.connected" | "msteams_channel.removed" | "gitlab.connected" | "gitlab.disconnected" | "static_ip.enabled" | "static_ip.disabled" | "project.created" | "project.updated" | "project.transferred" | "project.deleted" | "project.repository_linked" | "project.repository_unlinked" | "project.contributor_added" | "project.contributor_level_changed" | "project.contributor_removed" | "project.domain_updated" | "project.custom_domain_added" | "project.custom_domain_removed" | "automation_rule.created" | "automation_rule.updated" | "automation_rule.deactivated" | "automation_rule.activated" | "automation_rule.deleted" | "media.deleted" | "files.ignored" | "files.unignored" | "test.resolved" | "test.unresolved";
@@ -3461,7 +3581,7 @@ export interface components {
                     approvedBuilds: number;
                     /** @description Builds rejected in the period. */
                     rejectedBuilds: number;
-                    /** @description Tests that regressed in the period. */
+                    /** @description Snapshot tests that regressed in the period. */
                     regressedTests: number;
                 };
             };
@@ -3691,7 +3811,7 @@ export interface components {
                 };
             };
         };
-        /** @description A resolved test flakes again in a reference build containing its fix. */
+        /** @description A resolved snapshot flakes again in a reference build containing its fix. */
         TestRegressedEvent: {
             /** @description Unique identifier of the event, the same on every delivery of it. Use it to ignore an event you already processed. */
             id: string;
@@ -3710,57 +3830,57 @@ export interface components {
                 test: components["schemas"]["EventTest"];
                 resolution: components["schemas"]["TestResolution"];
                 build: components["schemas"]["Build"];
-                /** @description Set when the test kept changing as often as before its fix. Null when the build captured one of its recurring changes. */
+                /** @description Set when the snapshot test kept changing as often as before its fix. Null when the build captured one of its recurring changes. */
                 changeRate: components["schemas"]["TestChangeRate"] | null;
             };
         };
-        /** @description The test the event is about. */
+        /** @description The snapshot test the event is about. */
         EventTest: {
-            /** @description Unique identifier of the test */
+            /** @description Unique identifier of the snapshot test */
             id: string;
-            /** @description Name of the test */
+            /** @description Name of the snapshot test */
             name: string;
-            /** @description Name of the build the test belongs to */
+            /** @description Name of the build the snapshot test belongs to */
             buildName: string;
             /**
              * Format: uri
-             * @description URL of the test in Argos.
+             * @description URL of the snapshot test in Argos.
              */
             url: string;
         };
-        /** @description Whether a test was marked as fixed, and whether it flaked again since. Argos tells the users following the test when it regresses. */
+        /** @description Whether a snapshot test was marked as fixed, and whether it flaked again since. Argos tells the users following it when it regresses. */
         TestResolution: {
             status: components["schemas"]["TestResolutionStatus"];
-            /** @description When the test was last resolved. */
+            /** @description When the snapshot test was last resolved. */
             resolvedAt: string | null;
             /** @description Who resolved it. Null when unresolved, or when a pull request resolved it and its author has no Argos account. */
             resolvedBy: components["schemas"]["User"] | null;
-            /** @description The commit carrying the fix: only reference builds containing it can regress the test. Null when it was resolved from `resolvedAt` on. */
+            /** @description The commit carrying the fix: only reference builds containing it can regress the snapshot test. Null when it was resolved from `resolvedAt` on. */
             commit: string | null;
-            /** @description The pull request whose description resolved the test, with a keyword such as `Fixes WEB-XF23D`. */
+            /** @description The pull request whose description resolved the snapshot test, with a keyword such as `Fixes WEB-XF23D`. */
             pullRequest: {
                 number: number;
                 /** Format: uri */
                 url: string;
             } | null;
-            /** @description When a build saw the test flake again. */
+            /** @description When a build saw the snapshot test flake again. */
             regressedAt: string | null;
-            /** @description The build that saw the test flake again. */
+            /** @description The build that saw the snapshot test flake again. */
             regressedBuild: {
                 number: number;
                 /** Format: uri */
                 url: string;
             } | null;
         };
-        /** @description How often a test changed since its fix, and in the 30 days before it was resolved. */
+        /** @description How often a snapshot test changed since its fix, and in the 30 days before it was resolved. */
         TestChangeRate: {
-            /** @description Reference builds that captured a change on the test since its fix. */
+            /** @description Reference builds that captured a change on the snapshot test since its fix. */
             changes: number;
-            /** @description Reference builds that captured the test since its fix. */
+            /** @description Reference builds that captured the snapshot test since its fix. */
             builds: number;
-            /** @description Reference builds that captured a change on the test in the 30 days before it was resolved. */
+            /** @description Reference builds that captured a change on the snapshot test in the 30 days before it was resolved. */
             previousChanges: number;
-            /** @description Reference builds that captured the test in the 30 days before it was resolved. */
+            /** @description Reference builds that captured the snapshot test in the 30 days before it was resolved. */
             previousBuilds: number;
         };
         /** @description Something that happened in a project. */
@@ -3863,15 +3983,15 @@ export interface components {
             expiresAt: string | null;
             createdAt: string;
         };
-        /** @description A comment posted on a build or on a test. */
+        /** @description A comment posted on a build or on a snapshot test. */
         Comment: {
             /** @description Public ID of the comment (e.g. `comment-xf23d`): the one the app links to, and the one every endpoint taking a comment ID expects. */
             id: string;
-            /** @description Build this comment is posted on, null when it is posted on a test. */
+            /** @description Build this comment is posted on, null when it is posted on a snapshot test. */
             buildId: string | null;
-            /** @description Test this comment is posted on, null when it is posted on a build. */
+            /** @description Snapshot test this comment is posted on, null when it is posted on a build. */
             testId: string | null;
-            /** @description Media this comment is posted on, null when it is posted on a build or a test. */
+            /** @description Media this comment is posted on, null when it is posted on a build or a snapshot test. */
             mediaId: string | null;
             /** @description Version of the media the comment was written against. A pin describes a spot on the bytes its author was looking at, so feedback on an older upload has to be read against that upload. Match this id against `GET /media/{mediaId}/versions` to get the right file. */
             mediaVersionId: string | null;
@@ -3987,7 +4107,7 @@ export interface components {
              * @enum {string}
              */
             status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
-            /** @description The build the run is about: the build that completed or was reviewed, or the reference build that caught the test regressing. Null on a schedule, or once the build is deleted. */
+            /** @description The build the run is about: the build that completed or was reviewed, or the reference build that caught the snapshot test regressing. Null on a schedule, or once the build is deleted. */
             buildNumber: number | null;
             /** @description The ids of the steps and paths of the rule's `graph` the run went through, in order. Null for a run from before runs recorded it. */
             visitedNodeIds: string[] | null;
@@ -3995,7 +4115,7 @@ export interface components {
             waitStepId: string | null;
             /** @description When a waiting run goes on at the latest. */
             waitUntil: string | null;
-            /** @description Why its wait stopped. `replaced`: a newer build of the pull request replaced its build. `ruleDeactivated`: the rule was deactivated. `stepRemoved`: the rule was edited and no longer has the step it waited at. `sourceGone`: its build or review was deleted, or its test is no longer regressed. */
+            /** @description Why its wait stopped. `replaced`: a newer build of the pull request replaced its build. `ruleDeactivated`: the rule was deactivated. `stepRemoved`: the rule was edited and no longer has the step it waited at. `sourceGone`: its build or review was deleted, or its snapshot test is no longer regressed. */
             cancelReason: ("replaced" | "ruleDeactivated" | "stepRemoved" | "sourceGone") | null;
             /** @description The actions it ran, in order. */
             actionRuns: components["schemas"]["AutomationActionRun"][];
@@ -4090,7 +4210,7 @@ export interface components {
             score: number | null;
             /** @description Grouping key for the snapshot diff */
             group: string | null;
-            /** @description Parent name of the snapshot (usually the story id) */
+            /** @description Name of the screenshot the snapshot is attached to */
             parentName: string | null;
             /** @description URL of the diff image */
             url: string | null;
@@ -4345,34 +4465,34 @@ export interface components {
             test: components["schemas"]["Test"] | null;
             change: components["schemas"]["Change"] | null;
         };
-        /** @description Test associated to a diff, with flakiness metrics to help decide whether a change is worth reviewing. */
+        /** @description Snapshot test associated to a diff, with flakiness metrics to help decide whether a change is worth reviewing. */
         Test: {
-            /** @description Unique identifier of the test */
+            /** @description Unique identifier of the snapshot test */
             id: string;
-            /** @description Name of the test */
+            /** @description Name of the snapshot test */
             name: string;
-            /** @description Name of the build the test belongs to */
+            /** @description Name of the build the snapshot test belongs to */
             buildName: string;
             metrics: components["schemas"]["TestMetrics"];
         };
-        /** @description Flakiness metrics of a test over the requested period. */
+        /** @description Flakiness metrics of a snapshot test over the requested period. */
         TestMetrics: {
-            /** @description Number of auto-approved builds that compared this test over the metrics period. Pull request builds don't count. */
+            /** @description Number of auto-approved builds that compared this snapshot test over the metrics period. Pull request builds don't count. */
             total: number;
-            /** @description Number of those builds in which the test changed (produced a diff), ignored changes included. `changes / total` is the test's change rate. */
+            /** @description Number of those builds in which the snapshot test changed (produced a diff), ignored changes included. `changes / total` is its change rate. */
             changes: number;
             /** @description Number of one-off changes: distinct changes seen on a single day of the metrics period. A change made on purpose is usually one, since it becomes the baseline once merged. */
             uniqueChanges: number;
-            /** @description Share of builds in which the test did not change (`1 - changes / total`), between 0 and 1. `1` means the test never changed. */
+            /** @description Share of builds in which the snapshot test did not change (`1 - changes / total`), between 0 and 1. `1` means it never changed. */
             stability: number;
-            /** @description Share of changes that were one-offs (`uniqueChanges / changes`), between 0 and 1. `1` when every change was seen once or the test never changed. A low value means the same change keeps coming back, a strong flakiness signal. */
+            /** @description Share of changes that were one-offs (`uniqueChanges / changes`), between 0 and 1. `1` when every change was seen once or the snapshot test never changed. A low value means the same change keeps coming back, a strong flakiness signal. */
             consistency: number;
-            /** @description Flakiness score between 0 and 1: `1 - (stability + consistency) / 2`. `0` means stable, and Argos flags a test as flaky from `0.35`. A score, not a rate: for the share of builds in which the test changed, use `changes / total`. */
+            /** @description Flakiness score between 0 and 1: `1 - (stability + consistency) / 2`. `0` means stable, and Argos flags a snapshot test as flaky from `0.35`. A score, not a rate: for the share of builds in which it changed, use `changes / total`. */
             flakiness: number;
         };
-        /** @description A test change: a specific visual difference (fingerprint) of a test that can be ignored to silence flaky changes. */
+        /** @description A change of a snapshot test: one exact difference (fingerprint), which can be ignored when it is flaky. */
         Change: {
-            /** @description Unique identifier of the change (a test + fingerprint pair). Use it with the ignore/unignore endpoints. */
+            /** @description Unique identifier of the change (a snapshot test and fingerprint pair). Use it with the ignore/unignore endpoints. */
             id: string;
             /** @description Whether this change is currently ignored. Ignored changes no longer require review and are automatically approved. */
             ignored: boolean;
@@ -4389,16 +4509,230 @@ export interface components {
             /** @description Whether the authenticated user now receives notifications for this resource. */
             subscribed: boolean;
         };
-        /** @description A test with its flakiness metrics over the requested period. Fetch the test itself for its history and the changes behind the score. */
+        /** @description A snapshot test with its flakiness metrics over the requested period. Fetch it on its own for its history and the changes behind the score. */
         TestSummary: {
-            /** @description Unique identifier of the test */
+            /** @description Unique identifier of the snapshot test */
             id: string;
-            /** @description Name of the test */
+            /** @description Name of the snapshot test */
             name: string;
-            /** @description Name of the build the test belongs to */
+            /** @description Name of the build the snapshot test belongs to */
             buildName: string;
             metrics: components["schemas"]["TestMetrics"];
             resolutionStatus: components["schemas"]["TestResolutionStatus"];
+        };
+        TestInsights: {
+            /** @description Every suite that ran in the last 30 days, the one with the most runs first. Empty when `suite` names none of them. */
+            suites: components["schemas"]["TestSuiteInsights"][];
+        };
+        /** @description The runs of a Playwright or Vitest suite over the last 30 days, today included, and the time balancing its shards saves. */
+        TestSuiteInsights: {
+            /** @description The suite, as its test reports name it. */
+            name: string;
+            /** @description The test runner, such as `playwright` or `vitest`. */
+            framework: string;
+            runCount: number;
+            /** @description Playwright or Vitest tests that ran, once per run. Skipped tests don't count. */
+            testCount: number;
+            /** @description Of those, the ones that passed on a retry. */
+            flakyTestCount: number;
+            /** @description Median duration of its runs. From the start of a run's slowest shard to its end, in milliseconds. It leaves out the runs that can't tell how long the suite takes: stopped, or whose shards left out tests or ran some twice. Null when no run could be measured. */
+            medianDurationMs: number | null;
+            /** @description Whether some of its runs balanced their shards, every shard or only some. */
+            balanced: boolean;
+            /** @description When one of its runs first balanced its shards, every shard or only some, which can be before the 30 days. */
+            balancedSince: string | null;
+            /** @description The runs that balanced every shard and could be estimated without balancing. Null when none did: a run where only some shards balanced has no estimate. */
+            balancedRuns: {
+                count: number;
+                /** @description Median duration of the runs. */
+                durationMs: number;
+                /** @description Estimate of the median duration of the same runs, had they not balanced their shards. */
+                durationWithoutBalancingMs: number;
+            } | null;
+            /** @description The runs measured before `balancedSince`, to check the estimate against. Null when there is none in the 30 days. */
+            runsBeforeBalancing: {
+                count: number;
+                /** @description Median duration of the runs. */
+                durationMs: number;
+            } | null;
+            /** @description Estimate of the time balancing saved since the first of the month, in `timeZone`, in milliseconds. Negative when it cost time. */
+            savedThisMonthMs: number;
+            /** @description Estimate of the time balancing would have saved the runs of several shards that didn't balance, at best, in milliseconds. Negative when it would have cost time. */
+            potentialSavingMs: number;
+            /** @description The runs `potentialSavingMs` covers. */
+            potentialSavingRunCount: number;
+            /** @description One entry per day, the oldest first, days without runs included. */
+            days: {
+                /**
+                 * Format: date-time
+                 * @description Start of the day: midnight in `timeZone`.
+                 */
+                date: string;
+                runCount: number;
+                /** @description Median duration of the day's runs. Null when none could be measured. It leaves out the runs that can't tell how long the suite takes: stopped, or whose shards left out tests or ran some twice. */
+                durationMs: number | null;
+                /** @description Estimate of the same median, had no run balanced its shards. Null when no run could be estimated. */
+                durationWithoutBalancingMs: number | null;
+                /** @description Estimate of the same median, had every run balanced its shards, at best. Null when no run could be estimated. */
+                durationWithBalancingMs: number | null;
+            }[];
+        };
+        /** @description A CI run of a Playwright or Vitest suite: the test reports of its shards. */
+        TestRun: {
+            /** @description The `testRunId` of the run's test reports. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the first of its shards reported.
+             */
+            createdAt: string;
+            /** @description The suite, as its test reports name it. */
+            suite: string;
+            /** @description The test runner, such as `playwright` or `vitest`. */
+            framework: string;
+            commit: components["schemas"]["GitCommitSha"];
+            branch: components["schemas"]["GitBranch"];
+            /** @description The pull request it ran for. */
+            prNumber: number | null;
+            /** @description The CI provider, such as `github-actions`. */
+            ciProvider: string | null;
+            /** @description The ID of the CI run. */
+            runId: string | null;
+            /** @description The attempt number of the CI run. */
+            runAttempt: number | null;
+            /** @description How many shards the run has. */
+            shardCount: number;
+            /** @description From the start of a run's slowest shard to its end, in milliseconds. Null until every shard reported, or when a report gives no duration. */
+            durationMs: number | null;
+            /** @description Duration of its fastest shard, in milliseconds: far below `durationMs` when the shards are unbalanced. Null when `durationMs` is. */
+            fastestShardMs: number | null;
+            /** @description `on` when every shard ran the tests Argos gave it, `off` when the runner split the tests itself, `mixed` when only some shards balanced. Null until Argos read every shard's report. */
+            balancing: ("on" | "off" | "mixed") | null;
+            /** @description Estimate of the time balancing saved the run, or would have saved it when `balancing` is `off`, at best, in milliseconds. Negative when it cost time. Add it to the `durationMs` of an `on` run for its duration without balancing, subtract it from that of an `off` run for its duration balanced. Null for a run of one shard, a `mixed` one, one whose shards left out tests or ran some twice, or a runner Argos doesn't balance. */
+            balancingSavingMs: number | null;
+            /** @description Tests that several shards ran, leaving out Playwright setup projects, which run on every shard. Null until Argos read every shard's report. */
+            duplicateTestCount: number | null;
+            /** @description Tests a shard planned and left out, as when the run was stopped. Null when the reports don't say what they planned. */
+            unrunTestCount: number | null;
+        };
+        TestCaseRanking: {
+            /** @description The tests the ranking holds, past the first 50. */
+            totalCount: number;
+            /** @description The first 50 of the ranking. */
+            testCases: components["schemas"]["RankedTestCase"][];
+        };
+        /** @description What a test or a test file did over the last 30 days, today included. */
+        RankedTestCase: {
+            /** @description Pass it to `getTestCase` and `listTestCaseRuns`. */
+            id: string;
+            /** @description Path of its file, from the root of the repository. */
+            file: string;
+            /** @description Titles of its describe blocks, then its own. Empty for a file. */
+            titlePath: string[];
+            /** @description The Playwright or Vitest project it runs in, such as a browser. Null when the runner has none. */
+            variant: string | null;
+            /** @description The suites that ran it. Suites that run the same file share its tests, and its figures then count the runs of each. */
+            suites: string[];
+            /**
+             * Format: uri
+             * @description URL of the test in Argos.
+             */
+            url: string;
+            /** @description Its runs in the last 30 days. Skipped runs don't count. */
+            runCount: number;
+            /** @description The runs that failed on every attempt. */
+            failedCount: number;
+            /** @description `failedCount` over `runCount`, from 0 to 1. */
+            failureRate: number;
+            /** @description The runs that passed on a retry. */
+            flakyCount: number;
+            /** @description `flakyCount` over `runCount`, from 0 to 1. */
+            flakyRate: number;
+            /** @description Mean duration of its runs that passed on their first attempt, in milliseconds. Null when none did. */
+            meanDurationMs: number | null;
+            /** @description How much `meanDurationMs` changed in the last 7 days from the 23 before: 0.1 when it takes 10% longer. Null when it didn't pass on its first attempt in both. */
+            durationChange: number | null;
+            /** @description UTC day of its last failed run. Null when none failed. */
+            lastFailedOn: string | null;
+            /** @description UTC day of its last run that passed on a retry. Null when none did. */
+            lastFlakyOn: string | null;
+        };
+        /** @description A test or a test file, and what it did over the last 90 days, today included. */
+        TestCaseDetails: {
+            /** @description Pass it to `getTestCase` and `listTestCaseRuns`. */
+            id: string;
+            /** @description Path of its file, from the root of the repository. */
+            file: string;
+            /** @description Titles of its describe blocks, then its own. Empty for a file. */
+            titlePath: string[];
+            /** @description The Playwright or Vitest project it runs in, such as a browser. Null when the runner has none. */
+            variant: string | null;
+            /** @description The suites that ran it. Suites that run the same file share its tests, and its figures then count the runs of each. */
+            suites: string[];
+            /**
+             * Format: uri
+             * @description URL of the test in Argos.
+             */
+            url: string;
+            /** @description Its runs in the last 90 days. Skipped runs don't count. */
+            runCount: number;
+            /** @description The runs that passed on their first attempt. */
+            passedCount: number;
+            /** @description The runs that failed on every attempt. */
+            failedCount: number;
+            /** @description `failedCount` over `runCount`, from 0 to 1. Null without runs. */
+            failureRate: number | null;
+            /** @description The runs that passed on a retry. */
+            flakyCount: number;
+            /** @description `flakyCount` over `runCount`, from 0 to 1. Null without runs. */
+            flakyRate: number | null;
+            /** @description Mean duration of its runs that passed on their first attempt, in milliseconds. Null when none did. */
+            meanDurationMs: number | null;
+            /** @description One entry per day of the last 90, the oldest first, days without runs included. */
+            days: {
+                /**
+                 * Format: date
+                 * @description UTC day.
+                 */
+                date: string;
+                /** @description Skipped runs don't count. */
+                runCount: number;
+                /** @description The runs that passed on their first attempt. */
+                passedCount: number;
+                /** @description The runs that failed on every attempt. */
+                failedCount: number;
+                /** @description The runs that passed on a retry. */
+                flakyCount: number;
+                /** @description Mean duration of its runs that passed on their first attempt, in milliseconds. Null when none did. */
+                meanDurationMs: number | null;
+            }[];
+        };
+        /** @description A run of a test, or of a test file, by the project's CI. */
+        TestCaseRun: {
+            /**
+             * Format: date-time
+             * @description When the shard that ran it reported.
+             */
+            createdAt: string;
+            /**
+             * @description `passed` on its first attempt, `flaky` when it passed on a retry, `failed` when every attempt failed, `skipped` when it didn't run.
+             * @enum {string}
+             */
+            result: "passed" | "failed" | "flaky" | "skipped";
+            /** @description The times it ran, retries included. */
+            attempts: number;
+            /** @description Of all its attempts, in milliseconds. */
+            durationMs: number;
+            /** @description The suite, as its test reports name it. */
+            suite: string;
+            branch: components["schemas"]["GitBranch"];
+            commit: components["schemas"]["GitCommitSha"];
+            /** @description The CI provider, such as `github-actions`. */
+            ciProvider: string | null;
+            /** @description The ID of the CI run. */
+            runId: string | null;
+            /** @description The attempt number of the CI run. */
+            runAttempt: number | null;
         };
         /** @description A project's production deployment domain. */
         ProjectDomain: {
@@ -4409,56 +4743,59 @@ export interface components {
         IgnoredChange: {
             /** @description Identifier of the ignored change, accepted by the unignore endpoint. */
             id: string;
-            /** @description The test the ignored change belongs to. */
+            /** @description The snapshot test the ignored change belongs to. */
             test: {
+                /** @description Unique identifier of the snapshot test */
                 id: string;
+                /** @description Name of the snapshot test */
                 name: string;
+                /** @description Name of the build the snapshot test belongs to */
                 buildName: string;
             };
         };
-        /** @description A test with its flakiness metrics, both aggregated and over time, and when it first and last changed. */
+        /** @description A snapshot test with its flakiness metrics, both aggregated and over time, and when it first and last changed. */
         TestDetails: {
-            /** @description Unique identifier of the test */
+            /** @description Unique identifier of the snapshot test */
             id: string;
-            /** @description Name of the test */
+            /** @description Name of the snapshot test */
             name: string;
-            /** @description Name of the build the test belongs to */
+            /** @description Name of the build the snapshot test belongs to */
             buildName: string;
             metrics: components["schemas"]["TestMetrics"];
             status: components["schemas"]["TestStatus"];
             /**
              * Format: date-time
-             * @description When Argos first saw this test.
+             * @description When Argos first saw this snapshot test.
              */
             createdAt: string;
             /**
              * Format: uri
-             * @description URL of the test in Argos.
+             * @description URL of the snapshot test in Argos.
              */
             url: string;
-            /** @description The test's metrics bucketed over the requested period, oldest first. Use it to tell a test that has always been flaky from one that only started recently. */
+            /** @description The metrics bucketed over the requested period, oldest first. Use it to tell whether the snapshot test has always been flaky or only started recently. */
             series: components["schemas"]["TestMetricsDataPoint"][];
-            /** @description The first time this test ever changed, whatever the period. Null when it never changed. */
+            /** @description The first time this snapshot test ever changed, whatever the period. Null when it never changed. */
             firstSeenChange: components["schemas"]["TestChangeOccurrence"] | null;
-            /** @description The last time this test changed, whatever the period. Null when it never changed. */
+            /** @description The last time this snapshot test changed, whatever the period. Null when it never changed. */
             lastSeenChange: components["schemas"]["TestChangeOccurrence"] | null;
             resolution: components["schemas"]["TestResolution"];
         };
         /**
-         * @description `ongoing` when the test still runs: it showed up in the latest build of its build name. `removed` when it did not, so it was deleted, renamed or skipped.
+         * @description `ongoing` when the snapshot test still runs: it showed up in the latest build of its build name. `removed` when it did not, so it was deleted, renamed or skipped.
          * @enum {string}
          */
         TestStatus: "ongoing" | "removed";
-        /** @description One bucket of a test's metrics over time. The bucket size is derived from the requested period. */
+        /** @description One bucket of a snapshot test's metrics over time. The bucket size is derived from the requested period. */
         TestMetricsDataPoint: {
             /**
              * Format: date-time
              * @description Start of the time bucket.
              */
             date: string;
-            /** @description Number of auto-approved builds that compared the test in this bucket. */
+            /** @description Number of auto-approved builds that compared the snapshot test in this bucket. */
             total: number;
-            /** @description Number of times the test changed in this bucket. */
+            /** @description Number of times the snapshot test changed in this bucket. */
             changes: number;
             /** @description Number of those changes that were seen only once. */
             uniqueChanges: number;
@@ -4483,9 +4820,9 @@ export interface components {
              */
             buildUrl: string;
         };
-        /** @description One distinct change of a test: an exact visual difference, with how often it came back over the period. A change that keeps reappearing while nothing in the UI changed is a flaky one. */
+        /** @description One distinct change of a snapshot test: an exact visual difference, with how often it came back over the period. A change that keeps reappearing while nothing in the UI changed is a flaky one. */
         TestChange: {
-            /** @description Unique identifier of the change (a test + fingerprint pair). Use it with the ignore/unignore endpoints. */
+            /** @description Unique identifier of the change (a snapshot test and fingerprint pair). Use it with the ignore/unignore endpoints. */
             id: string;
             /** @description Whether this change is currently ignored. Ignored changes no longer require review and are automatically approved. */
             ignored: boolean;
@@ -4549,7 +4886,7 @@ export interface components {
                     } | {
                         /** @constant */
                         type: "test-name";
-                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                         value: string;
                     } | {
                         /** @constant */
@@ -4560,7 +4897,7 @@ export interface components {
                         /** @constant */
                         type: "build-screenshot-count";
                         /**
-                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
                          * @enum {string}
                          */
                         status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -4609,7 +4946,7 @@ export interface components {
                         } | {
                             /** @constant */
                             type: "test-name";
-                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                             value: string;
                         }) | {
                             glob: {
@@ -4685,7 +5022,7 @@ export interface components {
                     } | {
                         /** @constant */
                         type: "test-name";
-                        /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                        /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                         value: string;
                     } | {
                         /** @constant */
@@ -4696,7 +5033,7 @@ export interface components {
                         /** @constant */
                         type: "build-screenshot-count";
                         /**
-                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+                         * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
                          * @enum {string}
                          */
                         status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -4745,7 +5082,7 @@ export interface components {
                         } | {
                             /** @constant */
                             type: "test-name";
-                            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                             value: string;
                         }) | {
                             glob: {
@@ -4846,7 +5183,7 @@ export interface components {
                 note: string;
             };
         };
-        /** @description A condition on the build, its review, or the test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
+        /** @description A condition on the build, its review, or the snapshot test that regressed. `review-state` and `review-by` need `build.reviewed` as the trigger's only event, and `test-name` needs `test.regressed` as its only event. A `schedule` trigger has no build and takes no condition. Wrap a condition comparing one value in `{ not: … }` to negate it, or a `build-branch` in `{ glob: … }` to match the branch by pattern. */
         AutomationConditionOutput: ({
             /** @constant */
             type: "build-branch";
@@ -4879,7 +5216,7 @@ export interface components {
         } | {
             /** @constant */
             type: "test-name";
-            /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+            /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
             value: string;
         } | {
             /** @constant */
@@ -4890,7 +5227,7 @@ export interface components {
             /** @constant */
             type: "build-screenshot-count";
             /**
-             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its test's flakiness over them is 0.35 or more.
+             * @description The screenshots counted, by how they compare. `flaky` and `not-flaky` split the changed ones: a change is flaky when Argos saw it more than once over the last 7 days, or its snapshot test's flakiness over them is 0.35 or more.
              * @enum {string}
              */
             status: "changed" | "added" | "removed" | "failure" | "ignored" | "flaky" | "not-flaky";
@@ -4939,7 +5276,7 @@ export interface components {
             } | {
                 /** @constant */
                 type: "test-name";
-                /** @description A glob pattern the test's name matches, such as `checkout/*`. */
+                /** @description A glob pattern the snapshot test's name matches, such as `checkout/*`. */
                 value: string;
             }) | {
                 glob: {
@@ -8880,7 +9217,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description The expected duration of each file or test in milliseconds, keyed by the hex SHA-256 of `JSON.stringify([variant, file, titlePath])`, as test reports name them (`variant` is null without one, a file's `titlePath` is empty). It is the mean of the runs that passed on their first attempt over the 14 full days before the day the run was created. A test missing from it has no such run: count it as the median. `null` when Argos doesn't serve durations: keep the runner's own sharding. */
+                        /** @description The expected duration of each file or test in milliseconds, keyed by the hex SHA-256 of `JSON.stringify([variant, file, titlePath])`, as test reports name them (`variant` is null without one, a file's `titlePath` is empty). It is the mean of the runs that passed on their first attempt over the last 14 days, up to the first request for the suite on this commit. A test missing from it has no such run: count it as the median. `null` when Argos doesn't serve durations: keep the runner's own sharding. */
                         durations: {
                             [key: string]: number;
                         } | null;
@@ -11360,7 +11697,7 @@ export interface operations {
                 page?: string;
                 /** @description Only return diffs that require review. Matches `changed`, `added`, and `removed`, except `removed` is excluded for subset builds. */
                 needsReview?: string;
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
             };
             header?: never;
@@ -11436,7 +11773,7 @@ export interface operations {
     ignoreChange: {
         parameters: {
             query?: {
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
             };
             header?: never;
@@ -11509,7 +11846,7 @@ export interface operations {
     unignoreChange: {
         parameters: {
             query?: {
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
             };
             header?: never;
@@ -12123,7 +12460,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
@@ -12193,7 +12530,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
@@ -13180,13 +13517,13 @@ export interface operations {
                 perPage?: string;
                 /** @description Page number */
                 page?: string;
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
-                /** @description Restrict to the tests of a single build name. */
+                /** @description Restrict to a single build name. */
                 buildName?: string;
-                /** @description Match tests on their name. */
+                /** @description Match snapshot tests on their name. */
                 search?: string;
-                /** @description Restrict to the tests with this resolution status, `regressed` to find the fixes that did not hold. */
+                /** @description Restrict to the snapshot tests with this resolution status, `regressed` to find the fixes that did not hold. */
                 resolution?: components["schemas"]["TestResolutionStatus"];
             };
             header?: never;
@@ -13198,7 +13535,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List of the project's tests, flakiest first */
+            /** @description List of the project's snapshot tests, flakiest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13207,6 +13544,463 @@ export interface operations {
                     "application/json": {
                         pageInfo: components["schemas"]["PageInfo"];
                         results: components["schemas"]["TestSummary"][];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTestInsights: {
+        parameters: {
+            query?: {
+                /** @description Restrict to one suite, by the name its test reports give it. */
+                suite?: string;
+                /** @description IANA time zone that days and months start in, such as `Europe/Paris`. Defaults to UTC. */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project's test insights, suite by suite */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestInsights"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTestRuns: {
+        parameters: {
+            query?: {
+                /** @description Number of items per page (max 100) */
+                perPage?: string;
+                /** @description Page number */
+                page?: string;
+                /** @description Restrict to one suite, by the name its test reports give it. */
+                suite?: string;
+                /** @description Restrict to the runs of this branch. */
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project's test runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pageInfo: components["schemas"]["PageInfo"];
+                        results: components["schemas"]["TestRun"][];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTestCases: {
+        parameters: {
+            query: {
+                /**
+                 * @description How to rank the tests:
+                 *     - `slowest-tests`: by mean duration, the slowest first.
+                 *     - `slowest-files`: test files by mean duration, the slowest first.
+                 *     - `flaky`: the tests that passed on a retry, those that did most often first.
+                 *     - `failing`: the tests that failed on every attempt, those that did most often first.
+                 */
+                ranking: "slowest-tests" | "slowest-files" | "flaky" | "failing";
+                /** @description Restrict to one suite, by the name its test reports give it. */
+                suite?: string;
+                /** @description Restrict to one variant, as `listTestCaseVariants` lists them. */
+                variant?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseRanking"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTestCaseVariants: {
+        parameters: {
+            query?: {
+                /** @description Restrict to one suite, by the name its test reports give it. */
+                suite?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The variants, in alphabetical order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        variants: string[];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTestCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The ID of the test, as `listTestCases` gives it. */
+                testCaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test and its history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseDetails"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTestCaseRuns: {
+        parameters: {
+            query?: {
+                /** @description Number of items per page (max 100) */
+                perPage?: string;
+                /** @description Page number */
+                page?: string;
+                /** @description Restrict to the runs of this result. */
+                result?: "passed" | "failed" | "flaky" | "skipped";
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The ID of the test, as `listTestCases` gives it. */
+                testCaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test's runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pageInfo: components["schemas"]["PageInfo"];
+                        results: components["schemas"]["TestCaseRun"][];
                     };
                 };
             };
@@ -13583,21 +14377,21 @@ export interface operations {
     getTest: {
         parameters: {
             query?: {
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
             };
             header?: never;
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The test and its flakiness metrics */
+            /** @description The snapshot test and its flakiness metrics */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13660,7 +14454,7 @@ export interface operations {
                 perPage?: string;
                 /** @description Page number */
                 page?: string;
-                /** @description Period over which the test flakiness metrics are computed. */
+                /** @description Period over which the flakiness metrics are computed. */
                 metricsPeriod?: "LAST_24_HOURS" | "LAST_3_DAYS" | "LAST_7_DAYS" | "LAST_30_DAYS" | "LAST_90_DAYS";
                 /** @description Restrict the changes to the ones currently ignored (`true`) or to the ones still under review (`false`). Omit it to get both. */
                 ignored?: "true" | "false";
@@ -13669,14 +14463,14 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of the test's changes */
+            /** @description List of the snapshot test's changes */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13742,7 +14536,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
@@ -13750,13 +14544,13 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description The commit carrying the fix, usually the merge commit of the pull request that fixed it. Omit it to resolve the test from now on. */
+                    /** @description The commit carrying the fix, usually the merge commit of the pull request that fixed it. Omit it to resolve the snapshot test from now on. */
                     commit?: components["schemas"]["GitCommitSha"] | null;
                 };
             };
         };
         responses: {
-            /** @description The test's resolution */
+            /** @description The snapshot test's resolution */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13819,14 +14613,14 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The test's resolution, now unresolved */
+            /** @description The snapshot test's resolution, now unresolved */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13889,7 +14683,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
@@ -13959,7 +14753,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
             };
             cookie?: never;
@@ -14040,7 +14834,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description The public ID of the comment (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["CommentId"];
@@ -14112,7 +14906,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description The public ID of the comment (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["CommentId"];
@@ -14184,7 +14978,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description The public ID of the comment (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["CommentId"];
@@ -14265,7 +15059,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description The public ID of the comment (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["CommentId"];
@@ -14347,7 +15141,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description The public ID of the comment (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["CommentId"];
@@ -14419,7 +15213,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description Public ID of any comment in the thread (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["ThreadCommentId"];
@@ -14491,7 +15285,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description Public ID of any comment in the thread (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["ThreadCommentId"];
@@ -14563,7 +15357,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description Public ID of any comment in the thread (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["ThreadCommentId"];
@@ -14635,7 +15429,7 @@ export interface operations {
             path: {
                 owner: string;
                 project: string;
-                /** @description The test identifier, as returned in a diff's `test.id` */
+                /** @description The snapshot test identifier, as returned in a diff's `test.id` */
                 testId: components["schemas"]["TestId"];
                 /** @description Public ID of any comment in the thread (e.g. `comment-xf23d`) */
                 commentId: components["schemas"]["ThreadCommentId"];
