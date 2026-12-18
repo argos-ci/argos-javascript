@@ -89,7 +89,7 @@ export type ArgosScreenshotOptions = {
 
   /**
    * Capture an ARIA snapshot along with the screenshot.
-   * Each ARIA snapshot counts as an additional screenshot for billing.
+   * ARIA snapshots attached to a screenshot are free: they are not billed.
    * When using the viewports setting, one ARIA snapshot is taken per viewport.
    * @see https://playwright.dev/docs/aria-snapshots#aria-snapshots
    * @default false
