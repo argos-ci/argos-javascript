@@ -68,6 +68,17 @@ export const mediaProjectPathOption = new Option(
   "Project the media belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
 );
 
+export const testInsightsProjectPathOption = new Option(
+  "--project <owner/project>",
+  "Project to read, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+);
+
+export type SuiteOption = { suite?: string | undefined };
+export const suiteOption = new Option(
+  "--suite <name>",
+  "Restrict to one suite, by the name its test reports give it",
+);
+
 export const managedProjectPathOption = new Option(
   "--project <owner/project>",
   "Project to act on, in owner/project format. Also ARGOS_PROJECT",
