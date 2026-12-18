@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.3.0...%40argos-ci%2Fplaywright%408.3.1) (2026-12-18)
+
+### Bug Fixes
+
+* **playwright:** say ARIA snapshots attached to a screenshot are free ([1097268](https://github.com/argos-ci/argos-javascript/commit/1097268d79352b163acf7cb5be5df6b062e8c485))
+
+
 # [8.3.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.2.0...%40argos-ci%2Fplaywright%408.3.0) (2026-12-16)
 
 ### Features

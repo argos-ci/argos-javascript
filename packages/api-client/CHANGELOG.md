@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.43.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.42.0...%40argos-ci%2Fapi-client%400.43.0) (2026-12-18)
+
+### Features
+
+* **api-client:** add the Test insights endpoints ([fa283f7](https://github.com/argos-ci/argos-javascript/commit/fa283f76fdf148fd79f59e7fea158687ea716f96))
+
+
 # [0.42.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fapi-client%400.41.0...%40argos-ci%2Fapi-client%400.42.0) (2026-12-16)
 
 ### Features

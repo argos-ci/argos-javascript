@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.4.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.3.3...%40argos-ci%2Fcli%407.4.0) (2026-12-18)
+
+### Features
+
+* **cli:** read Test insights ([babe3fe](https://github.com/argos-ci/argos-javascript/commit/babe3fe116259d0af7ce30c469443b8911664371))
+
+
 ## [7.3.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.3.2...%40argos-ci%2Fcli%407.3.3) (2026-12-16)
 
 **Note:** Version bump only for package @argos-ci/cli
