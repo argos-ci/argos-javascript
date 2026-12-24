@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -61,6 +68,29 @@ describe("writeSnapshotFile", () => {
       extension: "yml",
     });
     expect(snapshot!.path).toBe(join(root, "data.snapshot.yml"));
+  });
+
+  it("accepts an extension with several parts", async () => {
+    const [snapshot] = await writeSnapshotFile("data", "{}", {
+      root,
+      extension: ".api-v1.json",
+    });
+    expect(snapshot!.path).toBe(join(root, "data.snapshot.api-v1.json"));
+  });
+
+  it.each([
+    "./../../escaped.txt",
+    "/../../escaped.txt",
+    ".\\..\\..\\escaped.txt",
+    "..",
+    "",
+  ])("rejects %j, which is not a file extension", async (extension) => {
+    const snapshotsRoot = join(root, "snapshots");
+    await expect(
+      writeSnapshotFile("data", "x", { root: snapshotsRoot, extension }),
+    ).rejects.toThrow("Invalid snapshot `extension`");
+    // Nothing is written, in the snapshots folder or out of it.
+    expect(await readdir(root)).toEqual([]);
   });
 
   it("records tags and the description in the metadata", async () => {
