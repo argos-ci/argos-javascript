@@ -56,9 +56,12 @@ export function formatPreviewUrl(
   if (typeof formatter === "function") {
     return formatter(url);
   }
-  const urlObj = new URL(url);
-  return new URL(
-    urlObj.pathname + urlObj.search + urlObj.hash,
-    formatter.baseUrl,
-  ).href;
+  const { pathname, search, hash } = new URL(url);
+  // Set each part on the base URL rather than resolving them against it: a
+  // pathname like `//example.com` would resolve to another origin.
+  const previewUrl = new URL("/", formatter.baseUrl);
+  previewUrl.pathname = pathname;
+  previewUrl.search = search;
+  previewUrl.hash = hash;
+  return previewUrl.href;
 }
