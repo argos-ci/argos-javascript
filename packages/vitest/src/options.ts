@@ -195,7 +195,7 @@ export interface VitestSnapshotOptions {
    * Folder where the snapshot is written.
    *
    * In Node tests this defaults to `"./snapshots"`. In browser tests it
-   * defaults to the plugin `root` and can be overridden per call.
+   * defaults to the plugin `root`, and can only be a folder inside it.
    * @default "./snapshots"
    */
   root?: string;

@@ -85,6 +85,17 @@ describe("createArgosScreenshotCommand", () => {
     expect(pluginBeforeScreenshot).toHaveBeenCalledTimes(1);
   });
 
+  it("ignores a root sent by the browser", async () => {
+    const command = createArgosScreenshotCommand({ root: "/abs/screenshots" });
+    const { ctx } = createCtx();
+
+    const options: object = { root: "/other" };
+    await command(ctx, "shot", options);
+
+    const [, , opts] = argosScreenshot.mock.calls[0]!;
+    expect(opts.root).toBe("/abs/screenshots");
+  });
+
   it("sets the Argos SDK metadata before capturing", async () => {
     const command = createArgosScreenshotCommand();
     const { ctx } = createCtx();

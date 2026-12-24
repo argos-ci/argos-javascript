@@ -25,11 +25,12 @@ import {
   getTestRunKey,
   intersectRects,
   nextCaptureIndex,
+  resolveInDirectory,
   type PaddingSides,
   type Rect,
   type ScreenshotMetadata,
 } from "@argos-ci/util";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { mkdir } from "node:fs/promises";
 import type { ArgosAttachment } from "./attachment";
 
@@ -493,7 +494,7 @@ export async function getPathAndMetadata(args: {
   const path =
     useArgosReporter && testInfo
       ? testInfo.outputPath("argos", `${names.name}${extension}`)
-      : resolve(root, `${names.name}${extension}`);
+      : resolveInDirectory(root, `${names.name}${extension}`);
 
   const dir = dirname(path);
 

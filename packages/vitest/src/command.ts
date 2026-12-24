@@ -47,7 +47,12 @@ export const createArgosScreenshotCommand = (
       throw new Error("The `name` argument is required.");
     }
 
-    const merged: ArgosVitestPluginOptions = { ...pluginOptions, ...options };
+    const merged: ArgosVitestPluginOptions = {
+      ...pluginOptions,
+      ...options,
+      // The browser must not choose where files are written.
+      root: pluginOptions.root,
+    };
     // Each browser of `browser.instances` is a project of its own, and writes
     // to the same `root`: its name keeps the browsers from overwriting each
     // other. Comes before the viewport suffix.

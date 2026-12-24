@@ -158,4 +158,11 @@ describe("writeSnapshotFile", () => {
     expect(snapshot!.path).toBe(join(root, "nested", "report-v1.snapshot.txt"));
     expect(await readFile(snapshot!.path, "utf-8")).toBe("x");
   });
+
+  it("rejects a name that leads out of the root", async () => {
+    const name = join(root, "escaped");
+    await expect(
+      writeSnapshotFile(name, "x", { root: join(root, "snapshots") }),
+    ).rejects.toThrow("is outside of");
+  });
 });
