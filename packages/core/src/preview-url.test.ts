@@ -27,6 +27,35 @@ describe("formatPreviewUrl", () => {
     ).toBe("https://preview.example.com/docs/page?tab=1#intro");
   });
 
+  it("replaces the path, search and hash of the base URL", async () => {
+    const { formatPreviewUrl } = await loadPreviewUrl();
+    expect(
+      formatPreviewUrl("http://localhost:3000/docs", {
+        baseUrl: "https://preview.example.com/app?token=1#top",
+      }),
+    ).toBe("https://preview.example.com/docs");
+  });
+
+  it.each([
+    "http://localhost:3000//other.example.com/login",
+    "blob:http://localhost:3000/5f0c5a3e",
+  ])("stays on the base URL for %s", async (url) => {
+    const { formatPreviewUrl } = await loadPreviewUrl();
+    const previewUrl = formatPreviewUrl(url, {
+      baseUrl: "https://preview.example.com",
+    });
+    expect(new URL(previewUrl).origin).toBe("https://preview.example.com");
+  });
+
+  it("throws when the base URL has no protocol", async () => {
+    const { formatPreviewUrl } = await loadPreviewUrl();
+    expect(() =>
+      formatPreviewUrl("http://localhost:3000/docs", {
+        baseUrl: "preview.example.com:4000",
+      }),
+    ).toThrow("Invalid URL");
+  });
+
   it("applies a formatter function", async () => {
     const { formatPreviewUrl } = await loadPreviewUrl();
     expect(
