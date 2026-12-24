@@ -58,9 +58,20 @@ const DEFAULT_EXTENSION = ".txt";
 const SNAPSHOT_INFIX = ".snapshot";
 
 /**
+ * A plain file extension (`.txt`, `yml`, `.api.json`). It ends the path of the
+ * snapshot file, so it must not contain anything that could change its folder.
+ */
+const EXTENSION_REGEX = /^\.?\w[\w.-]*$/;
+
+/**
  * Normalize a user-provided extension to a leading-dot form (`.txt`).
  */
 function normalizeExtension(extension: string): string {
+  if (!EXTENSION_REGEX.test(extension)) {
+    throw new Error(
+      `Invalid snapshot \`extension\`: ${JSON.stringify(extension)}. Use a file extension like ".json".`,
+    );
+  }
   return extension.startsWith(".") ? extension : `.${extension}`;
 }
 
