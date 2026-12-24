@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.3.1...%40argos-ci%2Fplaywright%408.3.2) (2026-12-24)
+
+### Bug Fixes
+
+* keep browser captures in the configured root ([f8a3e7a](https://github.com/argos-ci/argos-javascript/commit/f8a3e7a3e510c73ac0c3bc2780cb848d2e0cc32c))
+
+
 ## [8.3.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fplaywright%408.3.0...%40argos-ci%2Fplaywright%408.3.1) (2026-12-18)
 
 ### Bug Fixes

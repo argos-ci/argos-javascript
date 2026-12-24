@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.1...%40argos-ci%2Fvitest%400.14.2) (2026-12-24)
+
+### Bug Fixes
+
+* keep browser captures in the configured root ([f8a3e7a](https://github.com/argos-ci/argos-javascript/commit/f8a3e7a3e510c73ac0c3bc2780cb848d2e0cc32c))
+* **vitest:** reject a snapshot extension that is not a file extension ([01582de](https://github.com/argos-ci/argos-javascript/commit/01582dee58aa34a5b94fadf4b2f116ab93dc7b46))
+
+
 ## [0.14.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.0...%40argos-ci%2Fvitest%400.14.1) (2026-12-18)
 
 **Note:** Version bump only for package @argos-ci/vitest

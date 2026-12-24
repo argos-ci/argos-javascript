@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.2.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.2.1...%40argos-ci%2Fstorybook%407.2.2) (2026-12-24)
+
+**Note:** Version bump only for package @argos-ci/storybook
+
+
+
+
+
 ## [7.2.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.2.0...%40argos-ci%2Fstorybook%407.2.1) (2026-12-18)
 
 **Note:** Version bump only for package @argos-ci/storybook
