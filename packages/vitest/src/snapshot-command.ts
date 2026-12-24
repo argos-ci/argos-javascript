@@ -1,12 +1,13 @@
+import { resolve } from "node:path";
 import type { BrowserCommand } from "vitest/node";
 import type { ArgosAttachment } from "@argos-ci/playwright";
-import { getBrowserSuffix } from "@argos-ci/util";
+import { getBrowserSuffix, resolveInDirectory } from "@argos-ci/util";
 import type { TestMetadata } from "./metadata";
 import type {
   ArgosVitestPluginOptions,
   SerializableSnapshotOptions,
 } from "./options";
-import { writeSnapshotFile } from "./snapshot-file";
+import { DEFAULT_SNAPSHOTS_ROOT, writeSnapshotFile } from "./snapshot-file";
 import type { StorybookContext } from "./storybook";
 
 /**
@@ -43,9 +44,11 @@ export const createArgosSnapshotCommand = (
     if (!name) {
       throw new Error("The `name` argument is required.");
     }
+    const root = pluginOptions.root ?? DEFAULT_SNAPSHOTS_ROOT;
     const merged: SerializableSnapshotOptions = {
-      root: pluginOptions.root,
       ...options,
+      // The browser can pick a folder in the plugin `root`, not out of it.
+      root: resolveInDirectory(root, resolve(options?.root || root)),
     };
     // Same as screenshots: each browser of `browser.instances` writes to the
     // same `root`, and would overwrite the snapshots of the others.

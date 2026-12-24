@@ -367,3 +367,8 @@ test("captures an ARIA snapshot alongside the screenshot", async () => {
   const snapshot = await server.commands.readFile(aria!.path);
   expect(snapshot).toContain('button "Click me"');
 });
+
+test("rejects a name that leads out of the root", async () => {
+  mount(`<p>Escaped</p>`);
+  await expect(argosScreenshot("../escaped")).rejects.toThrow("is outside of");
+});

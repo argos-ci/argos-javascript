@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserCommandContext } from "vitest/node";
 
@@ -41,21 +42,44 @@ describe("createArgosSnapshotCommand", () => {
     );
   });
 
-  it("lets per-call options override the plugin root", async () => {
+  it("lets per-call options pick a folder in the plugin root", async () => {
     const command = createArgosSnapshotCommand({ root: "/abs/screenshots" });
     await command(ctx, "user", "serialized", {
-      root: "/other",
+      root: "/abs/screenshots/api",
       extension: ".json",
       tag: "a",
     });
     expect(writeSnapshotFile).toHaveBeenCalledWith(
       "user",
       "serialized",
-      { root: "/other", extension: ".json", tag: "a" },
+      { root: "/abs/screenshots/api", extension: ".json", tag: "a" },
       undefined,
       undefined,
       undefined,
     );
+  });
+
+  it("resolves a relative per-call root from the current directory", async () => {
+    const command = createArgosSnapshotCommand({
+      root: resolve("./screenshots"),
+    });
+    await command(ctx, "user", "serialized", { root: "./screenshots" });
+    expect(writeSnapshotFile).toHaveBeenCalledWith(
+      "user",
+      "serialized",
+      { root: resolve("./screenshots") },
+      undefined,
+      undefined,
+      undefined,
+    );
+  });
+
+  it("rejects a per-call root outside of the plugin root", async () => {
+    const command = createArgosSnapshotCommand({ root: "/abs/screenshots" });
+    await expect(
+      command(ctx, "user", "serialized", { root: "/other" }),
+    ).rejects.toThrow('"/other" is outside of');
+    expect(writeSnapshotFile).not.toHaveBeenCalled();
   });
 
   it("forwards the test metadata to the writer", async () => {

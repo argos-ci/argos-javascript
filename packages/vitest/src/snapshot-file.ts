@@ -1,11 +1,12 @@
 import { writeFile } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative } from "node:path";
 import { getSnapshotMimeType } from "@argos-ci/core";
 import {
   createDirectory,
   getGitRepositoryPath,
   getMetadataPath,
   getScreenshotName,
+  resolveInDirectory,
   writeMetadata,
   type ScreenshotMetadata,
 } from "@argos-ci/util";
@@ -86,7 +87,7 @@ export async function writeSnapshotFile(
   const root = options.root ?? DEFAULT_SNAPSHOTS_ROOT;
   const extension = normalizeExtension(options.extension ?? DEFAULT_EXTENSION);
   const filename = `${getScreenshotName(name)}${SNAPSHOT_INFIX}${extension}`;
-  const snapshotPath = resolve(root, filename);
+  const snapshotPath = resolveInDirectory(root, filename);
 
   const [storybookLibrary, vitestVersion, sdkVersion, resolvedTest] =
     await Promise.all([

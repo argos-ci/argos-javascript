@@ -377,11 +377,12 @@ export async function argosScreenshot(
     await waitForReadiness(handler, context);
 
     const screenshotOptions: PageScreenshotOptions = {
-      path: screenshotPath,
       type: "png",
       fullPage,
       animations: "disabled",
       ...playwrightOptions,
+      // Last, so a `path` in untyped options can't change where it is written.
+      path: screenshotPath,
       // Extend the `blackout` helper mask, don't replace it.
       mask: ['[data-visual-test="blackout"]', ...mask].map((target) =>
         toLocator(handler, target),

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const createDirectoryPromises = new Map<string, Promise<void>>();
 
@@ -17,6 +17,25 @@ export async function createDirectory(pathname: string) {
   promise = mkdir(pathname, { recursive: true }).then(() => {});
   createDirectoryPromises.set(pathname, promise);
   return promise;
+}
+
+/**
+ * Resolve a path from a directory, and throw when it leads out of it: through
+ * `..` segments, or because it is an absolute path.
+ */
+export function resolveInDirectory(directory: string, pathname: string) {
+  const from = resolve(directory);
+  const resolved = resolve(from, pathname);
+  const relativePath = relative(from, resolved);
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(`..${sep}`) ||
+    // Another drive on Windows.
+    isAbsolute(relativePath)
+  ) {
+    throw new Error(`"${pathname}" is outside of the "${from}" directory.`);
+  }
+  return resolved;
 }
 
 /**
