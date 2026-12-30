@@ -1,25 +1,20 @@
 ---
 name: argos-cli
 description: >
-  Operate Argos visual testing from the terminal with the `argos` CLI: list
-  and inspect builds and snapshot diffs, download a build's screenshots or a
-  project's latest baseline, submit reviews, request reviewers, post comments,
-  inspect a snapshot's flakiness across builds and its recurring changes,
-  ignore flaky changes, resolve a fixed flaky snapshot and track its
-  regressions, configure a project and its contributors, create, rotate and
-  revoke the project tokens CI uses, manage a team's members,
-  invites and email domains, build, test, pause and debug automation rules,
-  manage webhooks, debug and
-  resend webhook deliveries, fetch analytics, upload screenshots, manage CI
-  builds, and search the Argos documentation. Also reads Test insights for
-  Playwright and Vitest suites: how long CI runs take, the time balancing
-  shards saves, and the slowest, flaky and failing tests with their history.
-  Use whenever running `argos` commands or working with Argos builds,
-  snapshots, flakiness, projects, teams, or visual-regression reviews from a
-  shell, script, or CI pipeline, and when asked why CI is slow, which tests
-  are slow, flaky or failing, or whether a fix made a test pass or run faster.
-  Load before running `argos`. It covers the token model and JSON output
-  contract that prevent silent failures.
+  Operate Argos visual testing from the terminal with the `argos` CLI: inspect
+  builds and snapshot diffs, download a build's screenshots or the latest
+  baseline, submit reviews, request reviewers, post comments, follow a
+  snapshot's flakiness, ignore flaky changes, resolve a fixed snapshot,
+  configure projects and the project tokens CI uses, manage teams, automation
+  rules and webhooks, fetch analytics, upload screenshots, manage CI builds,
+  and search the Argos docs. Also reads Test insights for Playwright and
+  Vitest: how long CI runs take, the time balancing shards saves, and the
+  slowest, flaky and failing tests. Use whenever running `argos` commands or
+  working with Argos builds, snapshots, projects, teams or visual-regression
+  reviews from a shell, script or CI pipeline, and when asked why CI is slow,
+  which tests are slow, flaky or failing, or whether a fix made a test pass or
+  run faster. Load before running `argos`: it covers the token model and JSON
+  output contract that prevent silent failures.
 license: MIT
 metadata:
   author: argos-ci
