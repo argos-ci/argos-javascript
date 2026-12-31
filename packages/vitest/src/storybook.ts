@@ -65,6 +65,7 @@ const RECORDER_INSTALLED = Symbol.for("argos.storybook.recorderInstalled");
 const UNDETECTED_WARNING_SHOWN = Symbol.for("argos.storybook.undetectedWarned");
 
 type RecordedStory = {
+  source: StorybookContext["source"];
   id: string;
   tags: string[];
   play: boolean;
@@ -98,10 +99,17 @@ function isComposedStory(value: unknown): value is ComposedStory {
 function isRecordedStory(value: unknown): value is RecordedStory {
   return (
     isObject(value) &&
+    typeof value.source === "string" &&
+    value.source in STORYBOOK_AUTOMATION_LIBRARIES &&
     typeof value.id === "string" &&
     Array.isArray(value.tags) &&
     typeof value.play === "boolean"
   );
+}
+
+function getRecordedStory(task: CurrentTask): RecordedStory | null {
+  const recorded = task.meta?.[RECORDED_STORY_META_KEY];
+  return isRecordedStory(recorded) ? recorded : null;
 }
 
 /**
@@ -113,6 +121,33 @@ function isRecordedStory(value: unknown): value is RecordedStory {
  */
 function checkIsPlaceholderId(id: string): boolean {
   return id.startsWith("composedstory--") || id.endsWith("--unnamed-story");
+}
+
+/**
+ * Get the story of a test `@storybook/addon-vitest` generated, or `null` for
+ * any other test.
+ *
+ * The addon marks the test with the story id, computed by the Storybook
+ * indexer, and puts the composed story (a function carrying the story's fields)
+ * on the context. Require both: anyone can set `task.meta`.
+ *
+ * Since Storybook 11.1.1, the addon takes the story off the context once it has
+ * run, before the `afterEach` hooks: from then on, it is the one the Argos
+ * decorator recorded.
+ */
+function getAddonStory(task: CurrentTask): RecordedStory | null {
+  const id = task.meta?.storyId;
+  const composedStory = task.context?.story;
+  if (typeof id === "string" && isComposedStory(composedStory)) {
+    return {
+      source: "addon-vitest",
+      id,
+      tags: mergeTags(composedStory.tags, composedStory.parameters?.tags),
+      play: hasPlay(composedStory),
+    };
+  }
+  const recorded = getRecordedStory(task);
+  return recorded?.source === "addon-vitest" ? recorded : null;
 }
 
 /**
@@ -150,7 +185,8 @@ export function createRecordStoryDecorator(
         const parameters = isObject(context.parameters)
           ? context.parameters
           : undefined;
-        const story: RecordedStory = {
+        const story: RecordedStory = getAddonStory(task) ?? {
+          source: "portable-stories",
           id: context.id,
           tags: mergeTags(context.tags, parameters?.tags),
           play: hasPlay(context),
@@ -250,33 +286,12 @@ export function warnIfStoriesUndetected(): void {
 export function getStorybookContext(
   task: CurrentTask,
 ): StorybookContext | null {
-  const meta = task.meta ?? {};
-
-  // `@storybook/addon-vitest` marks the tests it generates with the story id,
-  // computed by the Storybook indexer, and puts the composed story (a function
-  // carrying the story's fields) on the context. Require both: anyone can set
-  // `task.meta`.
-  const composedStory = task.context?.story;
-  if (typeof meta.storyId === "string" && isComposedStory(composedStory)) {
-    return {
-      source: "addon-vitest",
-      story: {
-        id: meta.storyId,
-        tags: mergeTags(composedStory.tags, composedStory.parameters?.tags),
-        play: hasPlay(composedStory),
-      },
-    };
+  const story = getAddonStory(task) ?? getRecordedStory(task);
+  if (!story) {
+    return null;
   }
-
-  const recorded = meta[RECORDED_STORY_META_KEY];
-  if (isRecordedStory(recorded)) {
-    return {
-      source: "portable-stories",
-      story: checkIsPlaceholderId(recorded.id)
-        ? null
-        : { id: recorded.id, tags: recorded.tags, play: recorded.play },
-    };
-  }
-
-  return null;
+  const { source, id, tags, play } = story;
+  // The addon's ids come from the Storybook indexer, never from a placeholder.
+  const hasOwnId = source === "addon-vitest" || !checkIsPlaceholderId(id);
+  return { source, story: hasOwnId ? { id, tags, play } : null };
 }

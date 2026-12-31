@@ -16,13 +16,48 @@ declare module "vitest/browser" {
   }
 }
 
+/** The story each test runs, by test context. */
+const stories = new WeakMap<object, ComposedStoryFn>();
+
+/**
+ * Remember the story `@storybook/addon-vitest` puts on the context of a test it
+ * generated. Since Storybook 11.1.1, the addon deletes it once the story has
+ * run, so it is gone when `afterEach` hooks run.
+ */
+function trackStory(ctx: object) {
+  Object.defineProperty(ctx, "story", {
+    // Lets the addon delete it, and a retry define it again.
+    configurable: true,
+    enumerable: true,
+    get: () => stories.get(ctx),
+    set: (story: ComposedStoryFn) => {
+      stories.set(ctx, story);
+    },
+  });
+}
+
+function getStory(ctx: object): ComposedStoryFn | null {
+  const story = stories.get(ctx);
+  if (story) {
+    return story;
+  }
+  return "story" in ctx ? (ctx.story as ComposedStoryFn) : null;
+}
+
 /**
  * Setup Argos hooks for Vitest.
  */
-export function setupArgos(api: { afterEach: typeof vitest.afterEach }) {
+export function setupArgos(api: {
+  afterEach: typeof vitest.afterEach;
+  /** Required from Storybook 11.1.1 on. */
+  beforeEach?: typeof vitest.beforeEach;
+}) {
+  api.beforeEach?.((ctx) => {
+    trackStory(ctx);
+  });
+
   api.afterEach(async (ctx) => {
-    // In Vitest, the context contains the story when using @storybook/addon-vitest
-    const story = "story" in ctx ? (ctx.story as ComposedStoryFn) : null;
+    const story = getStory(ctx);
 
     if (!story) {
       throw new Error(
