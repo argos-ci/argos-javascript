@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   assertNoThreshold,
+  DIFF_PRESET_CONFIGS,
   DIFF_PRESETS,
   getDiffOption,
+  getIrisDiffOptions,
   parseDiff,
   validateDiff,
 } from "./diff";
@@ -160,5 +162,53 @@ describe("assertNoThreshold", () => {
   it("accepts options without one", () => {
     expect(() => assertNoThreshold({ threshold: null })).not.toThrow();
     expect(() => assertNoThreshold({})).not.toThrow();
+  });
+});
+
+describe("getIrisDiffOptions", () => {
+  it("turns detectors into tiers", () => {
+    expect(
+      getIrisDiffOptions({
+        detectors: [
+          { colorThreshold: 0.1, minDiffArea: "5px" },
+          { colorThreshold: 0.05, minDiffArea: "1%" },
+          { colorThreshold: 0.2, minDiffArea: "min(20px, 0.02%)" },
+          { colorThreshold: 0.2, minDiffArea: "min(0.02%, 20px)" },
+        ],
+        antialiasing: "off",
+      }),
+    ).toEqual({
+      tiers: [
+        { threshold: 0.1, minScore: 1, maxIgnoredPixels: 5 },
+        { threshold: 0.05, minScore: 0.01 },
+        { threshold: 0.2, minScore: 0.0002, maxIgnoredPixels: 20 },
+        { threshold: 0.2, minScore: 0.0002, maxIgnoredPixels: 20 },
+      ],
+      antialiasing: false,
+      exactScore: true,
+    });
+  });
+
+  it("defaults to the classic anti-aliasing", () => {
+    expect(
+      getIrisDiffOptions({
+        detectors: [{ colorThreshold: 0.1, minDiffArea: "5px" }],
+      }).antialiasing,
+    ).toBe("classic");
+  });
+
+  it("spells out a preset", () => {
+    expect(getIrisDiffOptions("standard")).toEqual({
+      tiers: [
+        { threshold: 0.15, minScore: 0.0002, maxIgnoredPixels: 20 },
+        { threshold: 0.0225, minScore: 0.03 },
+      ],
+      antialiasing: "classic",
+      exactScore: true,
+    });
+  });
+
+  it.each(DIFF_PRESETS)("gives the %s preset valid settings", (preset) => {
+    expect(() => validateDiff(DIFF_PRESET_CONFIGS[preset])).not.toThrow();
   });
 });

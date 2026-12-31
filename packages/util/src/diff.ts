@@ -23,6 +23,9 @@ export const DIFF_PRESETS = [
  */
 export type DiffPreset = (typeof DIFF_PRESETS)[number];
 
+/** What applies when neither the screenshot nor its project sets anything. */
+export const DEFAULT_DIFF_PRESET: DiffPreset = "standard";
+
 const DIFF_ANTIALIASING = ["classic", "subpixel", "off"] as const;
 
 /**
@@ -88,6 +91,48 @@ export interface CustomDiffConfig {
  */
 export type DiffConfig = DiffPreset | CustomDiffConfig;
 
+/** Diff settings with every value spelled out. */
+export type ResolvedDiffConfig = Required<CustomDiffConfig>;
+
+/**
+ * What each preset compares with. Argos compares with the same values:
+ * published ones are frozen, since a project picks a preset for what it does.
+ */
+export const DIFF_PRESET_CONFIGS: Record<DiffPreset, ResolvedDiffConfig> = {
+  strict: {
+    antialiasing: "classic",
+    detectors: [{ colorThreshold: 0, minDiffArea: "1px" }],
+  },
+  sensitive: {
+    antialiasing: "classic",
+    detectors: [
+      { colorThreshold: 0.1, minDiffArea: "min(5px, 0.005%)" },
+      { colorThreshold: 0.0225, minDiffArea: "1%" },
+    ],
+  },
+  standard: {
+    antialiasing: "classic",
+    detectors: [
+      { colorThreshold: 0.15, minDiffArea: "min(20px, 0.02%)" },
+      { colorThreshold: 0.0225, minDiffArea: "3%" },
+    ],
+  },
+  tolerant: {
+    antialiasing: "classic",
+    detectors: [
+      { colorThreshold: 0.2, minDiffArea: "min(50px, 0.05%)" },
+      { colorThreshold: 0.0225, minDiffArea: "10%" },
+    ],
+  },
+  relaxed: {
+    antialiasing: "classic",
+    detectors: [
+      { colorThreshold: 0.3, minDiffArea: "min(200px, 0.2%)" },
+      { colorThreshold: 0.0225, minDiffArea: "25%" },
+    ],
+  },
+};
+
 /** Where the move from `threshold` to `diff` is documented. */
 export const THRESHOLD_MIGRATION_DOCS_URL =
   "https://argos-ci.com/docs/learn/platform-fundamentals/how-argos-detects-visual-differences#migrate-from-threshold";
@@ -98,36 +143,45 @@ const MAX_DIFF_DETECTORS = 8;
 const AMOUNT = /^(\d+(?:\.\d+)?)(px|%)$/;
 const SMALLER_OF = /^min\(([^,]+),([^,]+)\)$/;
 
-type AmountUnit = "px" | "%";
+/**
+ * A `minDiffArea`, parsed: a number of pixels, a share of the image between 0
+ * and 1, or both, in which case the smaller of the two applies.
+ */
+export type ParsedDiffArea = { pixels: number | null; ratio: number | null };
 
-function parseAmountUnit(value: string): AmountUnit | null {
+function parseAmount(value: string): ParsedDiffArea | null {
   const match = AMOUNT.exec(value.trim());
   if (!match) {
     return null;
   }
   const [, number, unit] = match;
-  if (unit === "%") {
-    return Number(number) <= 100 ? "%" : null;
+  if (unit === "px") {
+    return { pixels: Number(number), ratio: null };
   }
-  return "px";
+  // Read from the decimal itself, so "0.02%" is the double nearest 0.0002,
+  // which a division by 100 does not promise.
+  const ratio = Number(`${number}e-2`);
+  return ratio <= 1 ? { pixels: null, ratio } : null;
 }
 
 /**
- * Check a `minDiffArea` the way Argos reads it: a pixel count, a share of the
- * image up to 100%, or the smaller of one of each.
+ * Parse a `minDiffArea` the way Argos does. Returns `null` when it is not a
+ * pixel count, a share of the image up to 100%, or the smaller of one of each.
  */
-function isValidDiffArea(value: unknown): boolean {
-  if (typeof value !== "string") {
-    return false;
-  }
+export function parseDiffArea(value: string): ParsedDiffArea | null {
   const smallerOf = SMALLER_OF.exec(value.trim());
-  if (smallerOf) {
-    const units = [smallerOf[1], smallerOf[2]].map((amount) =>
-      parseAmountUnit(amount ?? ""),
-    );
-    return units.includes("px") && units.includes("%");
+  if (!smallerOf) {
+    return parseAmount(value);
   }
-  return parseAmountUnit(value) !== null;
+  const first = parseAmount(smallerOf[1] ?? "");
+  const second = parseAmount(smallerOf[2] ?? "");
+  if (!first || !second) {
+    return null;
+  }
+  const pixels = first.pixels ?? second.pixels;
+  const ratio = first.ratio ?? second.ratio;
+  // Two pixel counts or two shares: the smaller one alone says the same.
+  return pixels !== null && ratio !== null ? { pixels, ratio } : null;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -174,7 +228,7 @@ function validateDetector(detector: unknown, index: number) {
   ) {
     fail(`${path}.colorThreshold must be a number between 0 and 1`);
   }
-  if (!isValidDiffArea(minDiffArea)) {
+  if (typeof minDiffArea !== "string" || !parseDiffArea(minDiffArea)) {
     fail(
       `${path}.minDiffArea must be a pixel count like "20px", a share of the screenshot like "0.5%", or the smaller of both like "min(20px, 0.02%)"`,
     );
@@ -267,4 +321,56 @@ export function getDiffOption(options: {
     validateDiff(options.diff);
   }
   return options.diff;
+}
+
+/** Spell out a preset, or the defaults custom settings leave out. */
+export function resolveDiffConfig(config: DiffConfig): ResolvedDiffConfig {
+  if (typeof config === "string") {
+    return DIFF_PRESET_CONFIGS[config];
+  }
+  return {
+    detectors: config.detectors,
+    antialiasing: config.antialiasing ?? "classic",
+  };
+}
+
+/** The options of `diff` from `@argos-ci/iris` that diff settings decide. */
+export interface IrisDiffOptions {
+  tiers: {
+    threshold: number;
+    minScore: number;
+    maxIgnoredPixels?: number;
+  }[];
+  antialiasing: "classic" | "subpixel" | false;
+  /**
+   * iris rounds scores to 0.01% of the image by default, which hides changes
+   * smaller than the `minDiffArea` of most detectors.
+   */
+  exactScore: true;
+}
+
+function toIrisTier(detector: DiffDetector): IrisDiffOptions["tiers"][number] {
+  const area = parseDiffArea(detector.minDiffArea);
+  if (!area) {
+    fail(`"${detector.minDiffArea}" is not a minDiffArea`);
+  }
+  return {
+    threshold: detector.colorThreshold,
+    // A pixel count alone is a share of the whole image capped at the count.
+    minScore: area.ratio ?? 1,
+    ...(area.pixels !== null && { maxIgnoredPixels: area.pixels }),
+  };
+}
+
+/**
+ * Turn diff settings into the options of `@argos-ci/iris`, the engine Argos
+ * compares screenshots with: one tier per detector, in the same order.
+ */
+export function getIrisDiffOptions(config: DiffConfig): IrisDiffOptions {
+  const { detectors, antialiasing } = resolveDiffConfig(config);
+  return {
+    tiers: detectors.map(toIrisTier),
+    antialiasing: antialiasing === "off" ? false : antialiasing,
+    exactScore: true,
+  };
 }
