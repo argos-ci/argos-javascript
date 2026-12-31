@@ -77,6 +77,8 @@ There are two token types. Pick one by command:
 `baseline download` takes only a project token: the baseline lookup it relies on
 rejects a PAT, including the one from `argos login`.
 
+`diff` takes no token: it runs on your machine and sends nothing.
+
 `argos login` asks the user which access to grant. Its default, "Read and
 write", covers reviews, comments and media but not administration: `account *`,
 `create-project`, `project update`, `project transfer`, `project contributor
@@ -96,6 +98,7 @@ humans, not CI.
 
 - **Inspect**: `build list [--branch <b>] [--commit <sha>] [--search <q>]` · `build get <ref>` · `build snapshots <ref> [--needs-review] [--metrics-period 24h|3d|7d|30d|90d]` · `build subscribe|unsubscribe <ref>`
 - **Export**: `build download <ref> [-o <dir>]` · `baseline download [-o <dir>] [--branch <b>] [--build-name <name>] [--mode ci|monitoring]`
+- **Compare locally** (no token, nothing uploaded): `diff <baseline> <screenshots> [--diff <preset|json>] [-o <dir>]` (two directories or two images)
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
 - **Comment**: `comment list <ref>` · `comment create <ref> --body <md> [--reply-to <id>] [--diff <id> [<anchor>]] [--draft]` · `comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <ref> <id>` · `comment react|unreact <ref> <id> <emoji>`
 - **Flakiness**: `test list [--build-name <name>] [--search <q>] [--resolution unresolved|resolved|regressed]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test resolve <testId> [--commit <sha>]` · `test unresolve <testId>` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
@@ -226,6 +229,28 @@ default branch (or `--branch`) that Argos can use as a baseline, for one
 ```bash
 ARGOS_TOKEN=<project-token> argos build download <ref> -o ./screenshots --json   # { build, directory, files: [{ name, status, path, url }] }
 ARGOS_TOKEN=<project-token> argos baseline download -o ./baseline --build-name storybook
+```
+
+Compare screenshots on this machine before uploading them. `diff` uses the same
+engine and settings as Argos, so it gives the same scores and verdicts. Files
+are paired by their path inside each directory, so pass the directory you give
+`argos upload`. It lists what changed, with the detectors that reported it, and
+exits 0 either way: read `status` in `--json`. `-o` writes a mask of the changed
+pixels for each changed screenshot, to a directory that is empty or doesn't
+exist yet:
+
+```bash
+ARGOS_TOKEN=<project-token> argos baseline download -o ./baseline
+argos diff ./baseline ./screenshots -o ./masks --json   # { results: [{ name, status, score, detectors, mask }] }
+```
+
+It compares with the `standard` preset, not the project's settings: pass those
+with `--diff` (`project get --json` prints them as `diffConfig`). To try other
+settings on two builds, download both, then run `diff` with each:
+
+```bash
+argos diff ./build-41 ./build-42 --diff relaxed
+argos diff ./build-41 ./build-42 --diff '{"detectors":[{"colorThreshold":0.1,"minDiffArea":"min(10px, 0.01%)"}]}'
 ```
 
 Look up how an Argos feature works before guessing at a config option or flag.

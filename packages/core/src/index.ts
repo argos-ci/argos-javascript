@@ -18,3 +18,5 @@ export {
 export * from "./test-report";
 export * from "./test-durations";
 export { getBuildParallel } from "./test-run";
+export { discoverSnapshots } from "./discovery";
+export { getUploadedImage } from "./optimize";

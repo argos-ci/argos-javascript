@@ -17,6 +17,7 @@ import {
   formatCreatedWebhook,
   formatDeployments,
   formatDocsSearchResults,
+  formatLocalDiff,
   formatMedia,
   formatMediaList,
   formatMediaVersions,
@@ -39,6 +40,7 @@ import {
   formatWebhooks,
   type ProjectDeployment,
 } from "./format";
+import type { LocalDiff, LocalDiffResult } from "./local-diff";
 
 type AuditLogEntry = ArgosAPISchema.components["schemas"]["AuditLogEntry"];
 type AutomationRule = ArgosAPISchema.components["schemas"]["AutomationRule"];
@@ -283,6 +285,90 @@ describe("formatSnapshotDownload", () => {
         "baseline snapshot",
       ),
     ).toBe("Build #42 has no baseline snapshots to download.");
+  });
+});
+
+describe("formatLocalDiff", () => {
+  const result = (
+    name: string,
+    status: LocalDiffResult["status"],
+    extra: Partial<LocalDiffResult> = {},
+  ): LocalDiffResult => ({
+    name,
+    status,
+    baseline: null,
+    screenshot: null,
+    diff: null,
+    score: null,
+    detectors: null,
+    mask: null,
+    ...extra,
+  });
+
+  const localDiff = (
+    results: LocalDiffResult[],
+    extra: Partial<LocalDiff> = {},
+  ): LocalDiff => ({
+    baseline: "/baseline",
+    screenshots: "/screenshots",
+    diff: "standard",
+    output: null,
+    results,
+    ...extra,
+  });
+
+  it("lists what changed, with what reported it", () => {
+    expect(
+      formatLocalDiff(
+        localDiff(
+          [
+            result("home.png", "changed", {
+              diff: "standard",
+              score: 0.0004,
+              detectors: [
+                { reported: true, score: 0.0004 },
+                { reported: false, score: 0.0004 },
+              ],
+            }),
+            result("chart.png", "changed", {
+              diff: "strict",
+              score: 0.123456,
+              detectors: [{ reported: true, score: 0.123456 }],
+            }),
+            result("same.png", "unchanged", { diff: "standard", score: 0 }),
+            result("new.png", "added"),
+            result("old.png", "removed"),
+            result("login (failed).png", "failure"),
+          ],
+          { output: "/masks" },
+        ),
+      ),
+    ).toBe(
+      [
+        'Compared 3 screenshots with "standard"',
+        "Changed (2):",
+        "  home.png (0.04% changed; detector 1)",
+        '  chart.png (12.35% changed; detector 1; its own settings: "strict")',
+        "Added (1):",
+        "  new.png",
+        "Removed (1):",
+        "  old.png",
+        "Unchanged: 1",
+        "Not compared: 1 taken when a test failed",
+        "Masks: /masks",
+      ].join("\n"),
+    );
+  });
+
+  it("points at the directories when no name matches", () => {
+    expect(
+      formatLocalDiff(
+        localDiff([
+          result("home.png", "added"),
+          result("a/home.png", "removed"),
+        ]),
+      ),
+    ).toContain("No screenshot has a baseline of the same name.");
   });
 });
 

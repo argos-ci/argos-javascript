@@ -125,6 +125,12 @@ importers:
       '@argos-ci/core':
         specifier: workspace:*
         version: link:../core
+      '@argos-ci/iris':
+        specifier: 1.3.0
+        version: 1.3.0
+      '@argos-ci/util':
+        specifier: workspace:*
+        version: link:../util
       '@vercel/detect-agent':
         specifier: ^1.2.7
         version: 1.2.7
@@ -138,6 +144,9 @@ importers:
         specifier: ^10.0.0
         version: 10.0.0
     devDependencies:
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.3)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(msw@3.0.8(@types/node@26.6.3)(graphql@16.14.2)(supports-color@11.0.0)(vite@7.3.8(@types/node@26.6.3)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@7.3.8(@types/node@26.6.3)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -484,6 +493,42 @@ packages:
 
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
+
+  '@argos-ci/iris-darwin-arm64@1.3.0':
+    resolution: {integrity: sha512-hnUVqYfE7R3Vl71dovbZ72IMzXBBHDvzDfgYAq06bXam+/AuWvApu1qc2xNawUn2drZVuDrreSuSA2TdltIrdw==}
+    engines: {node: '>=22'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@argos-ci/iris-darwin-x64@1.3.0':
+    resolution: {integrity: sha512-r5DB6Lc7Q5CfTmcvRMR/dR3C0x8q8HWFz3lJVVjn6Ypt2MaFK0bhazgDRhK8esrzf12gm1l63MFtObJX6L+RbQ==}
+    engines: {node: '>=22'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@argos-ci/iris-linux-arm64-gnu@1.3.0':
+    resolution: {integrity: sha512-9noKKkYcB53+ZfyHs/4jN5xjtqA1z/73y96gCo43jONqmcBPR2m1RcUjQ/fiw7nndmeZvUSE51NNwoDTMZOA3A==}
+    engines: {node: '>=22'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@argos-ci/iris-linux-x64-gnu@1.3.0':
+    resolution: {integrity: sha512-MhpnyUCCiTtVTNco8c12VJF175jdxB47lW3j14DsHaR1ia73FC6e99mo0A+3+ajdKRRuYZKJtEQWfn2BcT7MGQ==}
+    engines: {node: '>=22'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@argos-ci/iris-win32-x64-msvc@1.3.0':
+    resolution: {integrity: sha512-jUTQMXUH9Puovdpifgp6EqnjMDmutPl2awP4b21SW5exDnOHuyGrOv0orsd2mFv7Sddoe/Jrb20792mPIr1H0Q==}
+    engines: {node: '>=22'}
+    cpu: [x64]
+    os: [win32]
+
+  '@argos-ci/iris@1.3.0':
+    resolution: {integrity: sha512-0XzkkfxvGT9aDqFT3UeDhVZJ9nUyOiHeQzids919rL+kC97PwlNPxILamvVWTX32VSH00inpPDaVm9qKtM8AKg==}
+    engines: {node: '>=22'}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -7909,6 +7954,29 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
+  '@argos-ci/iris-darwin-arm64@1.3.0':
+    optional: true
+
+  '@argos-ci/iris-darwin-x64@1.3.0':
+    optional: true
+
+  '@argos-ci/iris-linux-arm64-gnu@1.3.0':
+    optional: true
+
+  '@argos-ci/iris-linux-x64-gnu@1.3.0':
+    optional: true
+
+  '@argos-ci/iris-win32-x64-msvc@1.3.0':
+    optional: true
+
+  '@argos-ci/iris@1.3.0':
+    optionalDependencies:
+      '@argos-ci/iris-darwin-arm64': 1.3.0
+      '@argos-ci/iris-darwin-x64': 1.3.0
+      '@argos-ci/iris-linux-arm64-gnu': 1.3.0
+      '@argos-ci/iris-linux-x64-gnu': 1.3.0
+      '@argos-ci/iris-win32-x64-msvc': 1.3.0
+
   '@babel/code-frame@7.29.7':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.7
@@ -14454,6 +14522,7 @@ snapshots:
       rettime: 0.11.13
       tough-cookie: 6.1.0
       type-fest: 5.10.0
+      typescript: '@typescript/typescript6@6.0.2'
       until-async: 3.0.2
       yargs: 18.2.0
     optionalDependencies:
@@ -14476,6 +14545,7 @@ snapshots:
       rettime: 0.11.13
       tough-cookie: 6.1.0
       type-fest: 5.10.0
+      typescript: '@typescript/typescript6@6.0.2'
       until-async: 3.0.2
       yargs: 18.2.0
     optionalDependencies:
@@ -14497,6 +14567,7 @@ snapshots:
       rettime: 0.11.13
       tough-cookie: 6.1.0
       type-fest: 5.10.0
+      typescript: '@typescript/typescript6@6.0.2'
       until-async: 3.0.2
       yargs: 18.2.0
     optionalDependencies:
@@ -14519,6 +14590,7 @@ snapshots:
       rettime: 0.11.13
       tough-cookie: 6.1.0
       type-fest: 5.10.0
+      typescript: '@typescript/typescript6@6.0.2'
       until-async: 3.0.2
       yargs: 18.2.0
     optionalDependencies:

@@ -1,14 +1,12 @@
 import type { Command } from "commander";
-import { InvalidArgumentError, Option } from "commander";
-import {
-  DIFF_PRESETS,
-  parseDiff,
-  upload,
-  type DiffConfig,
-} from "@argos-ci/core";
+import { Option } from "commander";
+import { upload, type DiffConfig } from "@argos-ci/core";
 import ora from "ora";
 import {
   buildNameOption,
+  createDiffOption,
+  DEFAULT_SCREENSHOT_FILES,
+  ignoreOption,
   parallelNonceOption,
   projectOption,
   tokenOption,
@@ -55,19 +53,6 @@ export function getIgnoreUploadFailuresSource(
   return null;
 }
 
-/**
- * Read `--diff`, failing before the upload starts when it is invalid.
- */
-export function parseDiffArgument(value: string): DiffConfig {
-  try {
-    return parseDiff(value);
-  } catch (error) {
-    throw new InvalidArgumentError(
-      error instanceof Error ? error.message : String(error),
-    );
-  }
-}
-
 export function uploadCommand(program: Command) {
   program
     .command("upload")
@@ -76,12 +61,9 @@ export function uploadCommand(program: Command) {
     .option(
       "-f, --files <patterns...>",
       "One or more globs matching image file paths to upload",
-      "**/*.{png,jpg,jpeg}",
+      DEFAULT_SCREENSHOT_FILES,
     )
-    .option(
-      "-i, --ignore <patterns...>",
-      'One or more globs matching image file paths to ignore (ex: "**/diff.png" "**/tmp/**")',
-    )
+    .addOption(ignoreOption)
     .addOption(tokenOption)
     .addOption(projectOption)
     .addOption(buildNameOption)
@@ -125,10 +107,9 @@ export function uploadCommand(program: Command) {
       ),
     )
     .addOption(
-      new Option(
-        "--diff <preset|json>",
-        `How screenshots are compared with their baseline, unless one sets its own: a preset (${DIFF_PRESETS.join(", ")}) or custom detectors as JSON.\nDefaults to the project settings.\nCan also be set via the ARGOS_DIFF environment variable.`,
-      ).argParser(parseDiffArgument),
+      createDiffOption(
+        "Defaults to the project settings.\nCan also be set via the ARGOS_DIFF environment variable.",
+      ),
     )
     .addOption(
       new Option(

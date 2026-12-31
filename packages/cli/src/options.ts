@@ -1,4 +1,5 @@
-import { Option } from "commander";
+import { DIFF_PRESETS, parseDiff, type DiffConfig } from "@argos-ci/core";
+import { InvalidArgumentError, Option } from "commander";
 import { fail } from "./lib/cli-error";
 
 export type ParallelNonceOption = { parallelNonce?: string | undefined };
@@ -163,4 +164,33 @@ export function toMetricsPeriod(choice: string): MetricsPeriod {
     METRICS_PERIOD_BY_CHOICE[choice as keyof typeof METRICS_PERIOD_BY_CHOICE] ??
     "LAST_7_DAYS"
   );
+}
+
+/** Screenshots a directory is searched for, unless `--files` says otherwise. */
+export const DEFAULT_SCREENSHOT_FILES = "**/*.{png,jpg,jpeg}";
+
+export const ignoreOption = new Option(
+  "-i, --ignore <patterns...>",
+  'One or more globs matching image file paths to ignore (ex: "**/diff.png" "**/tmp/**")',
+);
+
+/**
+ * Read `--diff`, failing before the command starts when it is invalid.
+ */
+export function parseDiffArgument(value: string): DiffConfig {
+  try {
+    return parseDiff(value);
+  } catch (error) {
+    throw new InvalidArgumentError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+/** The `--diff` option, with what applies when it is not given. */
+export function createDiffOption(fallback: string): Option {
+  return new Option(
+    "--diff <preset|json>",
+    `How screenshots are compared with their baseline, unless one sets its own: a preset (${DIFF_PRESETS.join(", ")}) or custom detectors as JSON.\n${fallback}`,
+  ).argParser(parseDiffArgument);
 }
