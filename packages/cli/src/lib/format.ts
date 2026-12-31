@@ -1,7 +1,9 @@
 import type { ArgosAPISchema } from "@argos-ci/api-client";
+import type { DiffConfig } from "@argos-ci/core";
 
 import type { DocsSearchResult } from "./docs";
 import type { SnapshotDownload } from "./download";
+import type { LocalDiff, LocalDiffResult } from "./local-diff";
 import { sanitizeTerminalBlock, sanitizeTerminalText } from "./terminal";
 import { formatInTimeZone } from "./time-zone";
 
@@ -280,6 +282,64 @@ export function formatSnapshotDownload(
     `Commit: ${formatValue(build.head.sha)}`,
     `URL: ${build.url}`,
   ].join("\n");
+}
+
+function formatDiffSettings(diff: DiffConfig): string {
+  return typeof diff === "string" ? `"${diff}"` : "custom detectors";
+}
+
+/** A changed screenshot, with what reported it. */
+function formatLocalChange(result: LocalDiffResult, diff: DiffConfig): string {
+  const reporting = (result.detectors ?? []).flatMap((detector, index) =>
+    detector.reported ? [index + 1] : [],
+  );
+  const details = [
+    `${formatPercent(result.score, 4)} changed`,
+    `detector${reporting.length === 1 ? "" : "s"} ${reporting.join(", ")}`,
+    ...(result.diff && result.diff !== diff
+      ? [`its own settings: ${formatDiffSettings(result.diff)}`]
+      : []),
+  ];
+  return `${result.name} (${details.join("; ")})`;
+}
+
+export function formatLocalDiff(localDiff: LocalDiff): string {
+  const { diff, output, results } = localDiff;
+  const withStatus = (status: LocalDiffResult["status"]) =>
+    results.filter((result) => result.status === status);
+  const changed = withStatus("changed");
+  const unchanged = withStatus("unchanged");
+  const failures = withStatus("failure");
+  const compared = changed.length + unchanged.length;
+  const lines = [
+    `Compared ${formatRuns(compared, "screenshot")} with ${formatDiffSettings(diff)}`,
+  ];
+  if (compared === 0) {
+    lines.push(
+      "No screenshot has a baseline of the same name. Names are paths inside each directory: check that both start at the same level.",
+    );
+  }
+  const sections: [string, string[]][] = [
+    ["Changed", changed.map((result) => formatLocalChange(result, diff))],
+    ["Added", withStatus("added").map((result) => result.name)],
+    ["Removed", withStatus("removed").map((result) => result.name)],
+  ];
+  for (const [title, names] of sections) {
+    if (names.length > 0) {
+      lines.push(
+        `${title} (${names.length}):`,
+        ...names.map((name) => `  ${name}`),
+      );
+    }
+  }
+  lines.push(`Unchanged: ${unchanged.length}`);
+  if (failures.length > 0) {
+    lines.push(`Not compared: ${failures.length} taken when a test failed`);
+  }
+  if (output && changed.length > 0) {
+    lines.push(`Masks: ${output}`);
+  }
+  return lines.join("\n");
 }
 
 /** When and where a change was captured, on one line. */
@@ -1411,13 +1471,16 @@ export function formatDuration(ms: number | null | undefined): string {
  * A share from 0 to 1 as a percentage with two significant digits, as the app
  * shows rates: a rare flake reads "0.26%", not "0%".
  */
-function formatPercent(ratio: number | null | undefined): string {
+function formatPercent(
+  ratio: number | null | undefined,
+  significantDigits = 2,
+): string {
   if (ratio === null || ratio === undefined) {
     return "-";
   }
   return ratio.toLocaleString("en-US", {
     style: "percent",
-    maximumSignificantDigits: 2,
+    maximumSignificantDigits: significantDigits,
   });
 }
 
