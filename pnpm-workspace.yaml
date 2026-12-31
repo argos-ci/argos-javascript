@@ -2,7 +2,7 @@ packages:
   - packages/*
 
 catalog:
-  '@types/node': ^22.20.7
+  '@types/node': ^22.20.8
   vitest: ^5.1.2
 
 allowBuilds:
@@ -20,15 +20,32 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
-  axios: ^1.16.0
+  # nx pins 1.1.0.
+  '@isaacs/nonrecursive-glob-match@>=1.0.1 <1.1.11': ^1.1.11
+  axios: ^1.22.0
+  # css-what, domutils and parse5 only fixed their advisories in new majors.
+  # cheerio 1.2.0, which webdriverio uses for `getHTML`, still asks for the
+  # majors before them. It works on the new ones, apart from the export that the
+  # domutils patch below puts back. domutils is exact because the patch is.
+  # Drop once a cheerio release asks for them.
+  css-what: ^8.1.0
+  domutils: 4.1.2
   esbuild: ^0.28.2
   form-data: ^4.0.6
   follow-redirects: ^1.16.1
-  # glob and minimatch only fixed their advisories in new majors (glob 14.0.6,
-  # minimatch 11.0.1). The ranges leave glob 7 and minimatch 3 and 5 alone:
+  # glob and minimatch only fixed their advisories in new majors (glob 15.0.14,
+  # minimatch 11.0.25). The ranges leave glob 7 and minimatch 3 and 5 alone:
   # they are not affected, and their callers rely on APIs the new majors drop.
-  'glob@>=9.0.0 <14.0.6': ^14.0.7
-  'minimatch@>=7.0.0 <11.0.1': ^11.0.9
+  'glob@>=9.0.0 <15.0.14': ^15.0.14
+  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
+  # promzard has an advisory and no fixed release. lerna only reaches it through
+  # init-package-json, which only `lerna create` loads. We never run that
+  # command, and it fails to start without this package. Drop once promzard
+  # ships a fix (https://github.com/npm/promzard/pull/123).
+  'lerna>init-package-json': '-'
+  parse5: ^8.1.1
+  # lerna pins semver 7.8.5.
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
   serialize-javascript: ^7.0.3
   source-map-js: ^1.2.2
   # tar fixed its advisories only in 8.0, which replaced the API. lerna pins
@@ -38,7 +55,7 @@ overrides:
   # reaches neither: it reads manifests from the registry and builds no native
   # addon. Check `lerna publish` still packs before raising lerna, until it
   # ships tar 8 (https://github.com/lerna/lerna/pull/4665).
-  tar: ^8.0.4
+  tar: ^8.2.1
   tmp: ^0.2.7
   # TypeScript 7 has no JS API yet, so every `typescript` import gets the 6.0
   # wrapper, like the root's own dependency. Without this, optional peers in
@@ -64,15 +81,20 @@ minimumReleaseAgeExclude:
   - "@argos-ci/*"
 
 patchedDependencies:
+  # The domutils override above gives css-select 5 and cheerio-select 2 domutils
+  # 4, which removed the deprecated `isTag` re-export from domhandler. Both call
+  # it on every query, so cheerio crashes. The patch puts the export back.
+  # Drop it with that override.
+  domutils@4.1.2: patches/domutils@4.1.2.patch
   # Provenance publishing (lerna -> libnpmpublish -> sigstore). When a Rekor
   # write commits but the 5s client timeout fires first, sigstore retries and
   # Rekor answers 409 "an equivalent entry already exists". sigstore hardcodes
   # `fetchOnConflict: false`, so that 409 kills the publish mid-release. The
   # patch turns it on: on a 409, fetch the entry we already wrote and carry on.
   # https://github.com/sigstore/sigstore-js/issues/1708 made `true` the default
-  # in @sigstore/sign 5.1.0, but sigstore 5.0.1 still passes `false` explicitly.
+  # in @sigstore/sign 5.1.0, but sigstore 5.0.3 still passes `false` explicitly.
   # Drop once a sigstore release stops overriding that default.
-  sigstore@5.0.1: patches/sigstore@5.0.1.patch
+  sigstore@5.0.3: patches/sigstore@5.0.3.patch
   # The minimatch override above gives typedoc minimatch 11, which removed
   # `Minimatch#matchOne()`. typedoc calls it while walking the directories of
   # an entry point, so `typedoc` crashes. The patch uses the public
