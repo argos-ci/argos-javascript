@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.2.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.2.2...%40argos-ci%2Fstorybook%407.2.3) (2026-12-31)
+
+### Bug Fixes
+
+* support Storybook 11.1.1 and later ([c1b201b](https://github.com/argos-ci/argos-javascript/commit/c1b201b1713d41b4e4065880e160cd57f8142335))
+
+
 ## [7.2.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fstorybook%407.2.1...%40argos-ci%2Fstorybook%407.2.2) (2026-12-24)
 
 **Note:** Version bump only for package @argos-ci/storybook

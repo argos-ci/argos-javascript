@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.2.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Futil%405.1.1...%40argos-ci%2Futil%405.2.0) (2026-12-31)
+
+### Features
+
+* **util:** share what diff settings compare with ([4e9411e](https://github.com/argos-ci/argos-javascript/commit/4e9411e811ab832d3d89b1c47668a0d4cb778fdc))
+
+
 ## [5.1.1](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Futil%405.1.0...%40argos-ci%2Futil%405.1.1) (2026-12-24)
 
 ### Bug Fixes

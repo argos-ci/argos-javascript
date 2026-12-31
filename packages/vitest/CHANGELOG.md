@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.2...%40argos-ci%2Fvitest%400.14.3) (2026-12-31)
+
+### Bug Fixes
+
+* support Storybook 11.1.1 and later ([c1b201b](https://github.com/argos-ci/argos-javascript/commit/c1b201b1713d41b4e4065880e160cd57f8142335))
+* **vitest:** send the test status with the build ([b8d19bc](https://github.com/argos-ci/argos-javascript/commit/b8d19bcebb9b1683c8bf3059cf6045fd5bf8fb93))
+
+
 ## [0.14.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.1...%40argos-ci%2Fvitest%400.14.2) (2026-12-24)
 
 ### Bug Fixes

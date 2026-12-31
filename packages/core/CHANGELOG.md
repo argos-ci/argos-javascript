@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.4.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.3.2...%40argos-ci%2Fcore%407.4.0) (2026-12-31)
+
+### Bug Fixes
+
+* **core:** send every pull request of a GitHub merge queue group ([dcd3ac1](https://github.com/argos-ci/argos-javascript/commit/dcd3ac1e15e0a421367aa6c8dd3a09847181a58e))
+
+### Features
+
+* **cli:** compare screenshots locally with `argos diff` ([41ab035](https://github.com/argos-ci/argos-javascript/commit/41ab0352f91d5ed62cd20cd8c22ac2420d6406c4))
+
+
 ## [7.3.2](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.3.1...%40argos-ci%2Fcore%407.3.2) (2026-12-24)
 
 ### Bug Fixes
