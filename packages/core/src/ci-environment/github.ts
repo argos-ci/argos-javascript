@@ -160,14 +160,107 @@ export async function getPullRequestFromPrNumber(
 }
 
 /**
- * Get the PR number from a merge group branch.
+ * A merge group, as described by the name of its branch.
  * Example: gh-readonly-queue/master/pr-1529-c1c25caabaade7a8ddc1178c449b872b5d3e51a4
  */
-export function getPRNumberFromMergeGroupBranch(branch: string) {
-  const prMatch = /queue\/[^/]*\/pr-(\d+)-/.exec(branch);
-  if (prMatch) {
-    const prNumber = Number(prMatch[1]);
-    return prNumber;
+type MergeGroup = {
+  /** The pull request that the group adds to the queue. */
+  prNumber: number;
+  /**
+   * The commit the group is built on: the head of the group ahead in the queue,
+   * or the tip of the base branch for the first one.
+   */
+  baseSha: string;
+};
+
+/**
+ * Parse the branch (or the ref) of a merge group.
+ */
+function parseMergeGroupBranch(branch: string): MergeGroup | null {
+  // The base branch can contain slashes.
+  const match = /(?:^|\/)gh-readonly-queue\/.+\/pr-(\d+)-([0-9a-f]+)$/.exec(
+    branch,
+  );
+  if (!match?.[1] || !match[2]) {
+    return null;
   }
-  return null;
+  return { prNumber: Number(match[1]), baseSha: match[2] };
+}
+
+/**
+ * Get the PR number from a merge group branch.
+ */
+export function getPRNumberFromMergeGroupBranch(branch: string): number | null {
+  return parseMergeGroupBranch(branch)?.prNumber ?? null;
+}
+
+/**
+ * Fetch the merge groups in the queue, by the SHA of their head.
+ */
+async function fetchMergeGroups(
+  ctx: Context,
+): Promise<Map<string, MergeGroup>> {
+  const githubRepository = assertGitHubRepository(ctx);
+  const response = await fetchGitHubAPI(
+    ctx,
+    new URL(
+      `/repos/${githubRepository}/git/matching-refs/heads/gh-readonly-queue/`,
+      GITHUB_API_BASE_URL,
+    ),
+  );
+  if (!response?.ok) {
+    throw new Error(
+      `Non-OK response (status: ${response?.status}) while fetching merge groups`,
+    );
+  }
+  const refs: { ref: string; object: { sha: string } }[] =
+    await response.json();
+  return new Map(
+    refs.flatMap(({ ref, object }) => {
+      const group = parseMergeGroupBranch(ref);
+      // A group built on its own head would be followed forever.
+      return group && group.baseSha !== object.sha ? [[object.sha, group]] : [];
+    }),
+  );
+}
+
+/**
+ * Get the numbers of the pull requests tested by a merge group, in the order of
+ * the queue.
+ *
+ * GitHub only names the last one. The group also contains the pull requests
+ * ahead in the queue, found by following the groups it is built on. The ones
+ * already merged have no group anymore: they are part of the base branch.
+ */
+export async function getPRNumbersFromMergeGroupBranch(
+  ctx: Context,
+  branch: string,
+): Promise<number[]> {
+  const group = parseMergeGroupBranch(branch);
+  if (!group) {
+    return [];
+  }
+
+  const prNumbers = [group.prNumber];
+  // Fetching the pull request already warns about the missing token.
+  if (!ctx.env.GITHUB_TOKEN) {
+    return prNumbers;
+  }
+
+  try {
+    const groups = await fetchMergeGroups(ctx);
+    let groupAhead = groups.get(group.baseSha);
+    while (groupAhead) {
+      prNumbers.unshift(groupAhead.prNumber);
+      groupAhead = groups.get(groupAhead.baseSha);
+    }
+    debug(`Pull requests found in the merge group: ${prNumbers.join(", ")}`);
+  } catch (error) {
+    // A build that misses some approved changes is better than no build at all.
+    console.warn(
+      `Argos failed to find the pull requests ahead of #${group.prNumber} in the merge queue. The changes approved on them may show up in this build. Check that GITHUB_TOKEN has the "contents: read" permission.`,
+    );
+    debug("Fetching merge groups failed", error);
+  }
+  return prNumbers;
 }

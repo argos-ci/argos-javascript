@@ -1,12 +1,82 @@
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../types";
 import service from "./github-actions";
 import {
   createMergeCommitFixture,
   type MergeCommitFixture,
 } from "./merge-commit-fixture";
+
+describe("#config", () => {
+  const MAIN_SHA = "a".repeat(40);
+  const FIRST_SHA = "b".repeat(40);
+  const SECOND_SHA = "c".repeat(40);
+  const FIRST_REF = `refs/heads/gh-readonly-queue/main/pr-1-${MAIN_SHA}`;
+  const SECOND_REF = `refs/heads/gh-readonly-queue/main/pr-2-${FIRST_SHA}`;
+
+  const server = setupServer(
+    http.get("https://api.github.com/repos/owner/repo/pulls/2", () =>
+      HttpResponse.json({
+        number: 2,
+        head: { ref: "second", sha: "d".repeat(40) },
+        base: { ref: "main" },
+      }),
+    ),
+    http.get(
+      "https://api.github.com/repos/owner/repo/git/matching-refs/heads/gh-readonly-queue/",
+      () =>
+        HttpResponse.json([
+          { ref: FIRST_REF, object: { sha: FIRST_SHA } },
+          { ref: SECOND_REF, object: { sha: SECOND_SHA } },
+        ]),
+    ),
+  );
+  let directory: string;
+
+  beforeEach(() => {
+    server.listen();
+    directory = mkdtempSync(join(tmpdir(), "argos-merge-group-test-"));
+    vi.stubEnv("GITHUB_EVENT_NAME", "merge_group");
+  });
+
+  afterEach(() => {
+    server.close();
+    rmSync(directory, { recursive: true });
+    vi.unstubAllEnvs();
+  });
+
+  it("lists every pull request of a merge group", async () => {
+    const eventPath = join(directory, "event.json");
+    writeFileSync(
+      eventPath,
+      JSON.stringify({
+        action: "checks_requested",
+        merge_group: { head_ref: SECOND_REF, head_sha: SECOND_SHA },
+      }),
+    );
+
+    const config = await service.config({
+      env: {
+        GITHUB_ACTIONS: "true",
+        GITHUB_EVENT_NAME: "merge_group",
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_SHA: SECOND_SHA,
+        GITHUB_TOKEN: "token",
+      },
+    });
+
+    expect(config).toMatchObject({
+      branch: "second",
+      prNumber: 2,
+      mergeQueuePrNumbers: [1, 2],
+    });
+  });
+});
 
 describe("#getMergeBaseCommitSha", () => {
   let repo: MergeCommitFixture;

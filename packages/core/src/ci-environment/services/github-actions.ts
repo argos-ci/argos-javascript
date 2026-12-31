@@ -10,6 +10,7 @@ import type { RepositoryDispatchContext } from "@vercel/repository-dispatch/cont
 import {
   getGitHubRepository,
   getPRNumberFromMergeGroupBranch,
+  getPRNumbersFromMergeGroupBranch,
   getPullRequestFromHeadSha,
   getPullRequestFromPrNumber,
   type GitHubPullRequest,
@@ -74,29 +75,28 @@ function getMergeGroupPayload(
   return null;
 }
 
-function getMergeQueuePrNumbers(args: {
-  mergeGroupPayload: MergeGroupEventPayload | null;
-  pullRequest: GitHubPullRequest | null;
-}): number[] | null {
-  const { mergeGroupPayload, pullRequest } = args;
+/**
+ * Pull requests of the merge groups already fetched. The configuration is read
+ * several times in a run, and GitHub limits the requests of `GITHUB_TOKEN`.
+ */
+const prNumbersByHeadRef = new Map<string, Promise<number[]>>();
 
+/**
+ * Get the numbers of the pull requests tested by the merge group.
+ */
+async function getMergeQueuePrNumbers(
+  context: Context,
+  mergeGroupPayload: MergeGroupEventPayload | null,
+): Promise<number[] | null> {
   if (!mergeGroupPayload) {
     return null;
   }
-
-  if (pullRequest) {
-    return [pullRequest.number];
-  }
-
-  // Preserve the merge queue signal even if PR lookup fails by deriving the
-  // PR number from the merge group branch when possible.
   const headRef = mergeGroupPayload.merge_group.head_ref;
-  const prNumberFromBranch = getPRNumberFromMergeGroupBranch(headRef);
-  if (prNumberFromBranch != null) {
-    return [prNumberFromBranch];
-  }
-
-  return [];
+  const prNumbers =
+    prNumbersByHeadRef.get(headRef) ??
+    getPRNumbersFromMergeGroupBranch(context, headRef);
+  prNumbersByHeadRef.set(headRef, prNumbers);
+  return prNumbers;
 }
 
 /**
@@ -388,13 +388,16 @@ const service: Service = {
     const vercelPayload = getVercelDeploymentPayload(payload);
     const mergeGroupPayload = getMergeGroupPayload(payload);
     const sha = getSha(context, vercelPayload, payload);
-    const pullRequest = await getPullRequest({
-      payload,
-      vercelPayload,
-      mergeGroupPayload,
-      sha,
-      context,
-    });
+    const [pullRequest, mergeQueuePrNumbers] = await Promise.all([
+      getPullRequest({
+        payload,
+        vercelPayload,
+        mergeGroupPayload,
+        sha,
+        context,
+      }),
+      getMergeQueuePrNumbers(context, mergeGroupPayload),
+    ]);
     const branch = getBranch({
       payload,
       vercelPayload,
@@ -417,10 +420,7 @@ const service: Service = {
       prNumber: pullRequest?.number || null,
       prHeadCommit: pullRequest?.head.sha ?? null,
       prBaseBranch: pullRequest?.base.ref ?? null,
-      mergeQueuePrNumbers: getMergeQueuePrNumbers({
-        mergeGroupPayload,
-        pullRequest,
-      }),
+      mergeQueuePrNumbers,
     };
   },
   getMergeBaseCommitSha,
