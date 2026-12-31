@@ -93,6 +93,7 @@ describe("getStorybookContext", () => {
     const task = createTask({
       meta: {
         argosStory: {
+          source: "portable-stories",
           id: "components-button--primary",
           tags: ["dev"],
           play: false,
@@ -112,7 +113,9 @@ describe("getStorybookContext", () => {
     "factories-chip--unnamed-story",
   ])("leaves out the placeholder id %s", (id) => {
     const task = createTask({
-      meta: { argosStory: { id, tags: [], play: false } },
+      meta: {
+        argosStory: { source: "portable-stories", id, tags: [], play: false },
+      },
     });
     expect(getStorybookContext(task)).toEqual({
       source: "portable-stories",
@@ -124,6 +127,7 @@ describe("getStorybookContext", () => {
     const task = createTask({
       meta: {
         argosStory: {
+          source: "portable-stories",
           id: "design-system-button--primary",
           tags: [],
           play: false,
@@ -159,6 +163,34 @@ describe("createRecordStoryDecorator", () => {
     expect(testB.meta?.argosStory).toMatchObject({
       id: "components-button--secondary",
     });
+  });
+
+  it("keeps the addon's story once the addon removed it", () => {
+    // Storybook 11.1.1 and later take the story off the context after running
+    // it, before the `afterEach` hooks.
+    const story = Object.assign(() => null, {
+      id: "components-button--primary",
+      tags: ["dev"],
+      play: async () => {},
+    });
+    const test = createTask({
+      meta: { storyId: "components-button--primary" },
+      context: { story },
+    });
+    const decorator = createRecordStoryDecorator(() => test);
+    const context = { id: "components-button--primary", tags: ["dev"] };
+    const expected = {
+      source: "addon-vitest",
+      story: { id: "components-button--primary", tags: ["dev"], play: true },
+    };
+
+    decorator(() => "story", context);
+    delete test.context?.story;
+    expect(getStorybookContext(test)).toEqual(expected);
+
+    // Still mounted, the story renders again.
+    decorator(() => "story", context);
+    expect(getStorybookContext(test)).toEqual(expected);
   });
 
   it("does not attribute a story rendered outside any test", () => {
