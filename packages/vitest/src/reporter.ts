@@ -8,7 +8,12 @@ import {
 } from "@argos-ci/core";
 // `Reporter` also lives in `vitest/reporters`, but that entry point is gone in
 // Vitest 5; `vitest/node` re-exports it in both 4 and 5.
-import type { Reporter, TestModule, Vitest } from "vitest/node";
+import type {
+  Reporter,
+  TestModule,
+  TestRunEndReason,
+  Vitest,
+} from "vitest/node";
 import { checkIsBalanced } from "./balancing";
 import type { ArgosReporterConfig } from "./options";
 import { createVitestTestReport } from "./test-report";
@@ -107,26 +112,61 @@ export class ArgosReporter implements Reporter {
     });
   }
 
-  // Only on Vitest v4: v3 calls it from `onFinished`, without the modules, so
-  // it uploads no test report.
-  async onTestRunEnd(modules?: ReadonlyArray<TestModule>) {
+  /**
+   * Tell Argos whether the run passed: a failed one may lack screenshots, so
+   * its build can't be a baseline.
+   */
+  getBuildMetadata(
+    unhandledErrors: ReadonlyArray<unknown>,
+    reason: TestRunEndReason,
+  ): UploadParameters["metadata"] {
+    const { dangerouslyIgnoreUnhandledErrors, mergeReports } =
+      this.vitest.config;
+    // Vitest fails the run on an unhandled error, but its reason only tells
+    // whether the tests passed.
+    const hasFailingError =
+      unhandledErrors.length > 0 && !dangerouslyIgnoreUnhandledErrors;
+    return {
+      testReport: {
+        status: reason === "passed" && hasFailingError ? "failed" : reason,
+        // When merging the reports of shards, the timing would be the merge's.
+        ...(mergeReports
+          ? {}
+          : {
+              stats: {
+                startTime: new Date(this.startTime).toISOString(),
+                duration: Date.now() - this.startTime,
+              },
+            }),
+      },
+    };
+  }
+
+  // Only on Vitest v4: v3 calls it from `onFinished`, without arguments, so it
+  // uploads no test report and no test status.
+  async onTestRunEnd(
+    modules?: ReadonlyArray<TestModule>,
+    unhandledErrors: ReadonlyArray<unknown> = [],
+    reason?: TestRunEndReason,
+  ) {
     if (this.vitest.config.watch) {
       return;
     }
+    const metadata = reason && this.getBuildMetadata(unhandledErrors, reason);
     const testReportUpload =
       modules && this.checkUploadsTestReport()
         ? this.uploadTestReport(modules)
         : Promise.resolve();
     try {
       if (this.config.uploadToArgos !== false) {
-        await this.uploadBuild();
+        await this.uploadBuild(metadata);
       }
     } finally {
       await testReportUpload;
     }
   }
 
-  async uploadBuild() {
+  async uploadBuild(metadata?: UploadParameters["metadata"]) {
     const {
       ignoreUploadFailures,
       testReport: _testReport,
@@ -150,6 +190,7 @@ export class ArgosReporter implements Reporter {
         // Auto-detected from the shard config; an explicit `parallel` in the
         // reporter config still wins (spread below).
         parallel: parallel ?? undefined,
+        metadata,
         ...uploadParameters,
       });
       console.log(`✅ Argos build created: ${res.build.url}`);

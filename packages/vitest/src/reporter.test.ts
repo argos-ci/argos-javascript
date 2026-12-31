@@ -21,6 +21,7 @@ function createVitest(config: {
   watch?: boolean;
   shard?: { index: number; count: number };
   mergeReports?: string;
+  dangerouslyIgnoreUnhandledErrors?: boolean;
   reporters?: ArgosReporter[];
 }): Vitest {
   return {
@@ -240,6 +241,72 @@ describe("ArgosReporter", () => {
         parallel: { total: 2, nonce: "explicit", index: 1 },
       }),
     );
+  });
+
+  describe("test status", () => {
+    it.each(["passed", "failed", "interrupted"] as const)(
+      "sends the status of a %s run with the build",
+      async (reason) => {
+        const reporter = new ArgosReporter({});
+        reporter.onInit(createVitest({}));
+        reporter.onTestRunStart();
+        await reporter.onTestRunEnd([], [], reason);
+        expect(upload).toHaveBeenCalledWith(
+          expect.objectContaining({
+            metadata: {
+              testReport: {
+                status: reason,
+                stats: {
+                  startTime: new Date(reporter.startTime).toISOString(),
+                  duration: expect.any(Number),
+                },
+              },
+            },
+          }),
+        );
+      },
+    );
+
+    // Vitest exits with code 1, but still gives "passed" as the reason.
+    it.each([
+      { ignored: false, status: "failed" },
+      { ignored: true, status: "passed" },
+    ])(
+      "sends $status on an unhandled error with `dangerouslyIgnoreUnhandledErrors: $ignored`",
+      async ({ ignored, status }) => {
+        const reporter = new ArgosReporter({});
+        reporter.onInit(
+          createVitest({ dangerouslyIgnoreUnhandledErrors: ignored }),
+        );
+        await reporter.onTestRunEnd([], [new Error("unhandled")], "passed");
+        expect(upload).toHaveBeenCalledWith(
+          expect.objectContaining({
+            metadata: { testReport: expect.objectContaining({ status }) },
+          }),
+        );
+      },
+    );
+
+    it("sends the status without the timing when merging the reports of shards", async () => {
+      const reporter = new ArgosReporter({});
+      reporter.onInit(createVitest({ mergeReports: ".vitest-reports" }));
+      await reporter.onTestRunEnd([], [], "failed");
+      expect(upload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: { testReport: { status: "failed" } },
+        }),
+      );
+    });
+
+    it("lets an explicit reporter `metadata` config win", async () => {
+      const metadata = { testReport: { status: "passed" as const } };
+      const reporter = new ArgosReporter({ metadata });
+      reporter.onInit(createVitest({}));
+      await reporter.onTestRunEnd([], [], "failed");
+      expect(upload).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata }),
+      );
+    });
   });
 
   describe("test report", () => {
