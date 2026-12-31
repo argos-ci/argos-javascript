@@ -59,7 +59,7 @@
     "@wdio/mocha-framework": "^10.2.0",
     "@wdio/spec-reporter": "^10.2.0",
     "@wdio/types": "^10.2.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.18",
     "vitest": "catalog:",
     "webdriverio": "^10.2.0"
   },
