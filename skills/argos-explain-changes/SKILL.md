@@ -77,11 +77,13 @@ instead.
 
    `<ref>` comes first: `--diff` takes every value after it. The ids are the `id`
    of the diffs. The summary lists 10 per group at most: when a group's `count` is
-   higher, take the ids of every group at once from `build snapshots`.
+   higher, take the ids of every group at once from `build snapshots`. Leave out
+   the snapshots attached to a screenshot (`parentName`): they are reviewed with
+   it, and Argos rejects the ones whose screenshot did not change.
 
    ```bash
    argos build snapshots <ref> --needs-review --json \
-     | jq -c 'group_by(.group)[] | {group: .[0].group, ids: map(.id)}'
+     | jq -c 'map(select(.parentName == null)) | group_by(.group)[] | {group: .[0].group, ids: map(.id)}'
    ```
 
 5. **Check that nothing is left.** Cover what you can't account for with an
