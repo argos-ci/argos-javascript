@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.4](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.3...%40argos-ci%2Fvitest%400.14.4) (2027-01-02)
+
+**Note:** Version bump only for package @argos-ci/vitest
+
+
+
+
+
 ## [0.14.3](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fvitest%400.14.2...%40argos-ci%2Fvitest%400.14.3) (2026-12-31)
 
 ### Bug Fixes

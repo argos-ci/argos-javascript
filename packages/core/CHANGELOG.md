@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.5.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.4.0...%40argos-ci%2Fcore%407.5.0) (2027-01-02)
+
+### Features
+
+* **core:** say which limit stops Argos from balancing the shards ([55c5365](https://github.com/argos-ci/argos-javascript/commit/55c53657e5a1d763d5d950415d36fd488ad0ffbd))
+
+
 # [7.4.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcore%407.3.2...%40argos-ci%2Fcore%407.4.0) (2026-12-31)
 
 ### Bug Fixes

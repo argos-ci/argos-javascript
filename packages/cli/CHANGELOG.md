@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.6.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.5.0...%40argos-ci%2Fcli%407.6.0) (2027-01-02)
+
+### Features
+
+* **api-client:** add the build summary endpoint ([4e8a041](https://github.com/argos-ci/argos-javascript/commit/4e8a04166a5a8cffa8c3d55787220e519d929a3a))
+* **cli:** explain why the snapshots of a build changed ([4478781](https://github.com/argos-ci/argos-javascript/commit/44787816cdfb4d12030e95fab19fc50f35431dfb))
+* **cli:** show the test minutes of an account by suite ([ffec6b8](https://github.com/argos-ci/argos-javascript/commit/ffec6b8f6b3df2f2b4a0428701f31cfd85adf5a6))
+* **cli:** summarize what changed in a build ([accb29f](https://github.com/argos-ci/argos-javascript/commit/accb29f918ebe2f31af9f333db64b64731d8bbd2))
+
+
 # [7.5.0](https://github.com/argos-ci/argos-javascript/compare/%40argos-ci%2Fcli%407.4.1...%40argos-ci%2Fcli%407.5.0) (2026-12-31)
 
 ### Features
