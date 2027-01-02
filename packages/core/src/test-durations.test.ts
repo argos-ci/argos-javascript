@@ -272,6 +272,25 @@ describe("getTestDurations", () => {
     await expect(getTestDurations(params)).resolves.toBeNull();
   });
 
+  it("can't get durations, as on every shard, when Argos says why it sends none", async () => {
+    server.use(
+      http.post("https://api.argos-ci.dev/test-runs/durations", () =>
+        HttpResponse.json({
+          durations: null,
+          message: "your team had reached its spend limit.",
+        }),
+      ),
+    );
+    const error = await getTestDurations(params).catch(
+      (error: unknown) => error,
+    );
+    expect(error).toBeInstanceOf(TestDurationsUnavailableError);
+    expect(error).toHaveProperty(
+      "message",
+      "your team had reached its spend limit.",
+    );
+  });
+
   it("asks for the runner's shard count when ARGOS_PARALLEL_TOTAL is left to the build", async () => {
     vi.stubEnv("ARGOS_PARALLEL_TOTAL", "-1");
     await getTestDurations(params);
