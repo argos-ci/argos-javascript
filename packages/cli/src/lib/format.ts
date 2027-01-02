@@ -33,6 +33,10 @@ type Project = ArgosAPISchema.components["schemas"]["Project"];
 type AccountAnalytics =
   ArgosAPISchema.components["schemas"]["AccountAnalytics"];
 type AccountDetails = ArgosAPISchema.components["schemas"]["AccountDetails"];
+type AccountTestMinutes =
+  ArgosAPISchema.components["schemas"]["AccountTestMinutes"];
+type FreeTestMinutes =
+  AccountTestMinutes["suites"][number]["freeTestMinutes"][number];
 type TeamMember = ArgosAPISchema.components["schemas"]["TeamMember"];
 type TeamInvite = ArgosAPISchema.components["schemas"]["TeamInvite"];
 type TeamDomain = ArgosAPISchema.components["schemas"]["TeamDomain"];
@@ -841,6 +845,11 @@ export function formatExplanations(data: BuildExplanations): string {
   ].join("\n\n");
 }
 
+/** "1200 / 5000", or "1200" when the plan states no included amount. */
+function formatUsage(used: number, included: number | null): string {
+  return included === null ? `${used}` : `${used} / ${included}`;
+}
+
 export function formatAccount(account: AccountDetails): string {
   const lines = [
     `Account ${account.slug} (${account.type})`,
@@ -855,10 +864,73 @@ export function formatAccount(account: AccountDetails): string {
       `Additional screenshots cost: ${account.additionalScreenshotsCost}`,
     );
   }
+  lines.push(
+    `Test minutes: ${formatUsage(account.currentPeriodTestMinutes, account.includedTestMinutes)}`,
+  );
+  if (account.additionalTestMinutesCost > 0) {
+    lines.push(
+      `Additional test minutes cost: ${account.additionalTestMinutesCost}`,
+    );
+  }
   if (account.defaultUserLevel) {
     lines.push(`Default user level: ${account.defaultUserLevel}`);
   }
   return lines.join("\n");
+}
+
+const FREE_TEST_MINUTES_REASONS: Record<FreeTestMinutes["reason"], string> = {
+  not_balanced: "not balanced by Argos",
+  first_runs: "first balanced runs",
+  low_gain: "not enough faster",
+};
+
+const TEST_BALANCING_LIMITS: Record<
+  NonNullable<AccountTestMinutes["limitedBy"]>,
+  string
+> = {
+  spend_limit:
+    "The team reached its spend limit: Argos no longer balances the tests of new commits. Raise the limit, or wait for the next period.",
+  included_test_minutes:
+    "The account used the test minutes its plan includes: Argos no longer balances the tests of new commits until the next period.",
+};
+
+/** What an account used of its test minutes, then a row per suite. */
+export function formatAccountTestMinutes(usage: AccountTestMinutes): string {
+  const lines = [
+    `Test minutes: ${formatUsage(usage.testMinutes, usage.includedTestMinutes)}`,
+    `Period: ${usage.periodStartDate} → ${usage.periodEndDate}`,
+  ];
+  if (usage.additionalTestMinutesCost > 0) {
+    lines.push(`Additional cost: ${usage.additionalTestMinutesCost}`);
+  }
+  if (usage.limitedBy) {
+    lines.push(TEST_BALANCING_LIMITS[usage.limitedBy]);
+  }
+  if (usage.suites.length === 0) {
+    return [...lines, "", "No suite ran in this period."].join("\n");
+  }
+  const table = formatTable(
+    [
+      { header: "Project" },
+      { header: "Suite" },
+      { header: "Test minutes", align: "right" },
+      { header: "Free test minutes" },
+    ],
+    usage.suites.map((suite) => [
+      suite.project
+        ? sanitizeTerminalText(suite.project.name)
+        : "Other projects",
+      suite.suite === null ? "-" : sanitizeTerminalText(suite.suite),
+      formatCount(suite.testMinutes),
+      suite.freeTestMinutes
+        .map(
+          ({ reason, testMinutes }) =>
+            `${formatCount(testMinutes)} (${FREE_TEST_MINUTES_REASONS[reason]})`,
+        )
+        .join(", ") || "-",
+    ]),
+  );
+  return [...lines, "", table].join("\n");
 }
 
 export function formatMembers(members: TeamMember[]): string {
