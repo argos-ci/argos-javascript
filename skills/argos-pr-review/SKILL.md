@@ -48,6 +48,12 @@ and evidence instead of posting — the CLI can't submit the review.
    - `pageInfo.total` — pass a higher `--limit` when `groups` holds fewer: never
      approve a build you read in part.
 
+   Then read why it changed with `argos explanation list <ref> --json`: what the
+   author, or the agent that wrote the code, says caused each change. When there
+   are some, start with the `unexpected` and `unsure` ones, then the changes left
+   in `unexplainedScreenshotDiffIds`. An `expected` verdict is a claim to check
+   against the images and the code diff, never a reason to approve on its own.
+
 3. **Judge each diff** against the inferred intent:
    - **Intentional** — matches the code change and renders cleanly.
    - **Regression** — broken layout/overlap, clipping, wrong state/theme/route,

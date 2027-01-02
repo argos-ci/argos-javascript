@@ -15,7 +15,7 @@ import { parseProjectPathOrFail, type ProjectPath } from "./project";
  *   access token (`--token` / `ARGOS_TOKEN` / `argos login`); the project path
  *   is resolved from the `/project` endpoint when not provided in the reference
  *   or via `--project`.
- * - `user`: review and comment actions. Requires a personal access token
+ * - `user`: actions taken as a person, a review say. Requires a personal access token
  *   (`--token` / `ARGOS_TOKEN` / `argos login`); the project path must come from
  *   the build URL or `--project`.
  */

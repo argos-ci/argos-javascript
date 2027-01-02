@@ -13,7 +13,7 @@ export type BaseCommandOptions = TargetOptions & { json?: boolean | undefined };
 
 const USER_AUTH_HINT =
   "Ensure your token is a personal access token with access to this project. " +
-  "Project tokens (ARGOS_TOKEN in CI) can read build data but cannot perform review or comment actions.";
+  "Project tokens (ARGOS_TOKEN in CI) can read build data but cannot act as a user.";
 
 /**
  * A scope rejection, as opposed to any other 403: the token is valid and the

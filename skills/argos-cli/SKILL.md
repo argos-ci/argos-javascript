@@ -68,11 +68,11 @@ the command needs, and only a new token with it fixes that.
 
 There are two token types. Pick one by command:
 
-| Commands                                                                                                                                                                                                                                                                                                                                                                       | Token                       | Resolution order                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------- |
-| `build list`, `build get`, `build summary`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`, `test-insights`, `test-run list`, `test-case *`                         | Project token               | `--token` › `ARGOS_TOKEN`                   |
-| `review *`, `comment *`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `test resolve` / `unresolve`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
-| `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                                                         | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
+| Commands                                                                                                                                                                                                                                                                                                                                                                                                                   | Token                       | Resolution order                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------- |
+| `build list`, `build get`, `build summary`, `build snapshots`, `build download`, `baseline download`, `explanation list`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`, `test-insights`, `test-run list`, `test-case *`                                                 | Project token               | `--token` › `ARGOS_TOKEN`                   |
+| `review *`, `comment *`, `explanation create` / `update` / `delete`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `test resolve` / `unresolve`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
+| `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                                                                                                     | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
 
 `baseline download` takes only a project token: the baseline lookup it relies on
 rejects a PAT, including the one from `argos login`.
@@ -88,8 +88,8 @@ set|remove`, `project token create|revoke`, `project domain set`,
 permission: ask the user to run `argos login` again and choose "Admin", or use
 a PAT.
 
-Project tokens read build data but **cannot** review, comment, ignore changes, or
-administer a project or team. Those need a PAT. If no suitable token is
+Project tokens read build data but **cannot** review, comment, explain or ignore
+changes, or administer a project or team. Those need a PAT. If no suitable token is
 available, ask the user. For these actions, if no PAT exists, report the
 conclusion and evidence instead of acting. `argos login` is for interactive
 humans, not CI.
@@ -101,6 +101,7 @@ humans, not CI.
 - **Compare locally** (no token, nothing uploaded): `diff <baseline> <screenshots> [--diff <preset|json>] [-o <dir>]` (two directories or two images)
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
 - **Comment**: `comment list <ref>` · `comment create <ref> --body <md> [--reply-to <id>] [--diff <id> [<anchor>]] [--draft]` · `comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <ref> <id>` · `comment react|unreact <ref> <id> <emoji>`
+- **Explanations** (why the changes of a build happened; load the **argos-explain-changes** skill to write them): `explanation list <ref>` · `explanation create <ref> --verdict <expected|unexpected|unsure> --reason <text> --diff <id...>` · `explanation update <ref> <id> [--verdict …] [--reason …] [--diff …]` · `explanation delete <ref> <id>`
 - **Flakiness**: `test list [--build-name <name>] [--search <q>] [--resolution unresolved|resolved|regressed]` · `test get <testId>` · `test changes <testId> [--ignored true|false] [--metrics-period …]` · `test resolve <testId> [--commit <sha>]` · `test unresolve <testId>` · `test subscribe|unsubscribe <testId>` · `change list` · `change ignore|unignore <changeId> --project owner/project`
 - **Test insights** (Playwright and Vitest tests, not snapshot tests): `test-insights [--suite <name>] [--time-zone <iana>]` (each suite's runs, median run duration, time saved per run and this month, what balancing would save a suite that doesn't) · `test-run list [--suite <name>] [--branch <b>]` (CI runs, newest first: duration, shards, balancing, time saved) · `test-case list --ranking slowest-files|slowest-tests|flaky|failing [--suite <name>] [--variant <name>]` · `test-case get <testCaseId>` (last 90 days, day by day) · `test-case runs <testCaseId> [--result passed|failed|flaky|skipped]` · `test-case variants [--suite <name>]` (the Playwright or Vitest projects `--variant` takes)
 - **Snapshot test comments**: `test comment list|create <testId>` · `test comment get|edit|delete|resolve|unresolve|subscribe|unsubscribe <testId> <id>` · `test comment react|unreact <testId> <id> <emoji>`
@@ -147,6 +148,12 @@ an earlier build of the branch with the same changes, with its reviews, and
 viewport, the SDK. It returns 20 groups unless `--limit` says otherwise, out of
 `pageInfo.total`. Use `build snapshots` for the full metadata of each snapshot,
 or for the diffs a group leaves out.
+
+`explanation list --json` holds the `explanations` of a build, each with the
+`screenshotDiffIds` it covers there, and `unexplainedScreenshotDiffIds`: the
+changes none covers. That list is also empty when the build has no explanation at
+all. An explanation can come from an earlier build of the branch: its author
+updates or deletes it on its `buildNumber`, not on the build you read.
 
 `build snapshots --json` enriches each diff with `test.metrics` (flakiness:
 `stability`, `consistency`, `flakiness`, all from 0 to 1) and, on a change, `change`
