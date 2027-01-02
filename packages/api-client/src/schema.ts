@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get an account
-         * @description Retrieve an account with its plan and current-period usage. Use it to watch screenshot consumption against the plan before it runs over.
+         * @description Retrieve an account with its plan and current-period usage. Use it to watch screenshots and test minutes against the plan before they run over.
          */
         get: operations["getAccount"];
         put?: never;
@@ -40,6 +40,26 @@ export interface paths {
          * @description Retrieve build and screenshot metrics for an account. The personal API key must be scoped to the account.
          */
         get: operations["getAccountAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountSlug}/test-minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an account's test minutes
+         * @description Retrieve the test minutes an account used over its current billing period, against the ones its plan includes, and split by suite. Use it to see which suites count, why the others are free, and whether a limit stops Argos from balancing tests.
+         */
+        get: operations["getAccountTestMinutes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -804,6 +824,8 @@ export interface paths {
          * @description Get the expected duration of each file or test of a project, to split a run's shards by duration.
          *
          *     Send the `name` and `parallel.nonce` of the shards' test reports: the first request or report creates the run. The first request of a suite on a commit sets its durations, so balancing starts on the commit after the first report. Every later request on the commit gets the same ones: all shards compute the same split, and a job run again with a new nonce gets the tests it ran.
+         *
+         *     Once the account reaches its spend limit, or uses the test minutes the Hobby plan includes, new commits get `null` durations until the limit is raised or the period resets. A commit keeps the answer of its first request.
          *
          *     Argos doesn't serve durations to tokenless authentication: they name the tests of a project that may be private.
          */
@@ -3207,6 +3229,12 @@ export interface components {
             consumptionRatio: number;
             /** @description Cost accrued so far this period for screenshots beyond the plan, in the subscription's currency. */
             additionalScreenshotsCost: number;
+            /** @description Test minutes used since the start of the current period, free ones left out. */
+            currentPeriodTestMinutes: number;
+            /** @description Test minutes included in the plan for a period. `null` when the plan states none. */
+            includedTestMinutes: number | null;
+            /** @description Cost accrued so far this period for test minutes beyond the plan, in the subscription's currency. `0` on an account that isn't charged for them. */
+            additionalTestMinutesCost: number;
             /** @description Role given to users joining through the invite link or a verified domain. `null` on a personal account. */
             defaultUserLevel: components["schemas"]["TeamDefaultUserLevel"] | null;
         };
@@ -3274,6 +3302,49 @@ export interface components {
                     name: string;
                 }[];
             };
+        };
+        /** @description The test minutes of an account over its current period. */
+        AccountTestMinutes: {
+            /**
+             * Format: date-time
+             * @description Start of the current billing period.
+             */
+            periodStartDate: string;
+            /**
+             * Format: date-time
+             * @description End of the current billing period.
+             */
+            periodEndDate: string;
+            /** @description Test minutes used since the start of the period, free ones left out. */
+            testMinutes: number;
+            /** @description Test minutes included in the plan for a period. `null` when the plan states none. */
+            includedTestMinutes: number | null;
+            /** @description Cost accrued so far this period for test minutes beyond the plan, in the subscription's currency. `0` on an account that isn't charged for them. */
+            additionalTestMinutesCost: number;
+            /** @description The limit that stops Argos from balancing new commits: the team's spend limit, or the test minutes its plan includes. `null` when none is reached. */
+            limitedBy: ("spend_limit" | "included_test_minutes") | null;
+            /** @description The same period by suite, most test minutes first. Each suite leaves out its started minute, so they can add up to less than `testMinutes`. */
+            suites: components["schemas"]["SuiteTestMinutes"][];
+        };
+        /** @description The test minutes of a suite over the current period. */
+        SuiteTestMinutes: {
+            /** @description The project of the suite. `null` on the entry that adds up deleted projects and those you can't see. */
+            project: {
+                id: string;
+                name: string;
+            } | null;
+            suite: string | null;
+            /** @description Test minutes that count toward the account's usage. */
+            testMinutes: number;
+            /** @description Test minutes that are free, by reason. */
+            freeTestMinutes: {
+                /**
+                 * @description `not_balanced`: Argos did not split the tests between the shards. `first_runs`: the first 10 balanced runs of a suite are free. `low_gain`: balancing makes the suite less than 25% faster.
+                 * @enum {string}
+                 */
+                reason: "not_balanced" | "first_runs" | "low_gain";
+                testMinutes: number;
+            }[];
         };
         /** @description Page information */
         PageInfo: {
@@ -5888,6 +5959,74 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAccountTestMinutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug of the account to retrieve test minutes for. */
+                accountSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test minutes of the current period */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTestMinutes"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9629,6 +9768,8 @@ export interface operations {
                         durations: {
                             [key: string]: number;
                         } | null;
+                        /** @description Why `durations` is `null`, to print in the CI logs, when the account has reached its spend limit or used the test minutes its plan includes. */
+                        message?: string;
                     };
                 };
             };
