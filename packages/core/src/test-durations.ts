@@ -106,7 +106,7 @@ function checkIsRequestRefused(status: number): boolean {
 /**
  * Get how long each file or test of the project takes, to split a run's shards
  * by duration. The shards ask for the run they report to, and Argos gives each
- * the same durations. Resolves `null` when Argos doesn't serve durations.
+ * the same durations. Resolves `null` when Argos sends none without saying why.
  *
  * Throws a {@link TestDurationsUnavailableError} when it can't get them for a
  * reason every shard meets alike.
@@ -169,7 +169,12 @@ export async function getTestDurations(
     }
     throwAPIError(response.error, response.response);
   }
-  return response.data.durations;
+  const { durations, message } = response.data;
+  // Such as a limit the account reached: Argos gives every shard the same answer.
+  if (!durations && message) {
+    throw new TestDurationsUnavailableError(message);
+  }
+  return durations;
 }
 
 /** Tests that go to a shard together. */
