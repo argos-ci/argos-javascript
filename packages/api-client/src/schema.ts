@@ -1564,6 +1564,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{owner}/{project}/builds/{buildNumber}/explanations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the explanations of a build's changes
+         * @description List why the changes of a build happened, as agents and people explained them, the unexpected and unsure ones first. An explanation written on an earlier build of the branch is included for the changes that are identical in this one.
+         */
+        get: operations["listBuildExplanations"];
+        put?: never;
+        /**
+         * Explain changes of a build
+         * @description Explain why one or more changes of a build happened. The reviewer reads it next to each diff it covers and can approve those together. Write one explanation per cause and cover every change it accounts for. An explanation approves nothing: it is evidence for the person who decides.
+         */
+        post: operations["createBuildExplanation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/builds/{buildNumber}/explanations/{explanationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an explanation of a build's changes
+         * @description Delete an explanation. Only its author can delete it, on the build it was written on.
+         */
+        delete: operations["deleteBuildExplanation"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an explanation of a build's changes
+         * @description Change the verdict, the reason or the diffs an explanation covers. Fields left out keep their value. Only its author can update it, on the build it was written on.
+         */
+        patch: operations["updateBuildExplanation"];
+        trace?: never;
+    };
     "/projects/{owner}/{project}/builds/{buildNumber}/comments": {
         parameters: {
             query?: never;
@@ -4825,6 +4873,27 @@ export interface components {
         NotificationSubscription: {
             /** @description Whether the authenticated user now receives notifications for this resource. */
             subscribed: boolean;
+        };
+        /** @description Why some changes of a build happened. */
+        BuildExplanation: {
+            id: string;
+            /** @description Number of the build it was written on. An earlier build of the branch when the explanation carried over to identical changes. Update or delete it there. */
+            buildNumber: number;
+            /**
+             * @description Whether the changes are what the code change intends. `expected`: they are. `unexpected`: they look like a regression. `unsure`: the cause is unclear, a person should look.
+             * @enum {string}
+             */
+            verdict: "unexpected" | "unsure" | "expected";
+            /** @description Why the snapshots changed. */
+            reason: string;
+            /** @description Ids of the diffs it covers in the requested build, as returned by `listBuildDiffs`. */
+            screenshotDiffIds: string[];
+            /** @description The user who wrote it, or whom the agent acted for. */
+            user: components["schemas"]["User"];
+            /** @description The coding agent that wrote it on the user's behalf. Null when they wrote it themselves. */
+            agent: components["schemas"]["Agent"] | null;
+            createdAt: string;
+            updatedAt: string;
         };
         /** @description A snapshot test with its flakiness metrics over the requested period. Fetch it on its own for its history and the changes behind the score. */
         TestSummary: {
@@ -13034,6 +13103,322 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuildReview"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBuildExplanations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanations and the changes they leave out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        explanations: components["schemas"]["BuildExplanation"][];
+                        /** @description Ids of the changes to review that no explanation covers. Empty when the build has no explanations. */
+                        unexplainedScreenshotDiffIds: string[];
+                    };
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createBuildExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Whether the changes are what the code change intends. `expected`: they are. `unexpected`: they look like a regression. `unsure`: the cause is unclear, a person should look.
+                     * @enum {string}
+                     */
+                    verdict: "unexpected" | "unsure" | "expected";
+                    /** @description Why the snapshots changed, in one or two sentences of plain text. Name the cause in the code when you know it. */
+                    reason: string;
+                    /** @description Ids of the diffs it covers, from `listBuildDiffs`. Only added, changed and removed snapshots can be explained. An ARIA snapshot attached to a screenshot counts as that screenshot. */
+                    screenshotDiffIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The created explanation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildExplanation"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteBuildExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+                /** @description ID of the explanation */
+                explanationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deleted explanation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildExplanation"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateBuildExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+                /** @description ID of the explanation */
+                explanationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Whether the changes are what the code change intends. `expected`: they are. `unexpected`: they look like a regression. `unsure`: the cause is unclear, a person should look.
+                     * @enum {string}
+                     */
+                    verdict?: "unexpected" | "unsure" | "expected";
+                    /** @description Why the snapshots changed, in one or two sentences of plain text. Name the cause in the code when you know it. */
+                    reason?: string;
+                    /** @description Ids of the diffs it covers, from `listBuildDiffs`. Only added, changed and removed snapshots can be explained. An ARIA snapshot attached to a screenshot counts as that screenshot. */
+                    screenshotDiffIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The updated explanation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildExplanation"];
                 };
             };
             /** @description Invalid parameters */
