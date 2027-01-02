@@ -44,6 +44,13 @@ describe("fetchPages", () => {
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 
+  it("caps the page size at what the endpoint serves", async () => {
+    const fetchPage = serve(1000);
+    await fetchPages(1000, fetchPage, { maxPerPage: 50 });
+    expect(fetchPage).toHaveBeenNthCalledWith(1, { page: "1", perPage: "50" });
+    expect(fetchPage).toHaveBeenCalledTimes(20);
+  });
+
   it("caps the page size at 100", async () => {
     const fetchPage = serve(1000);
     await fetchPages(1000, fetchPage);

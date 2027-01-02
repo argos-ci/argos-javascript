@@ -112,6 +112,20 @@ describe("argos build get", () => {
   });
 });
 
+describe("argos build summary", () => {
+  test("summarizes the build as JSON and as text", () => {
+    const summary = JSON.parse(
+      run(["build", "summary", buildNumber, "--json"], baseEnv).stdout,
+    );
+    expect(summary.number).toBe(Number(buildNumber));
+    expect(summary.groups).toBeInstanceOf(Array);
+
+    const { stdout } = run(["build", "summary", buildNumber], baseEnv);
+    expect(stdout).toContain(`Build #${buildNumber}`);
+    expect(stdout).toContain("Baseline:");
+  });
+});
+
 describe("argos build snapshots", () => {
   test("fails when token is missing", () => {
     const error = expectRunToFail(["build", "snapshots", "1"], {

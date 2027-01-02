@@ -1,13 +1,19 @@
 import type { ArgosAPISchema } from "@argos-ci/api-client";
 import type { DiffConfig } from "@argos-ci/core";
 
+import { isBuildPending, type BuildSummary } from "./build";
 import type { DocsSearchResult } from "./docs";
 import type { SnapshotDownload } from "./download";
 import type { LocalDiff, LocalDiffResult } from "./local-diff";
 import { sanitizeTerminalBlock, sanitizeTerminalText } from "./terminal";
 import { formatInTimeZone } from "./time-zone";
 
+type Agent = ArgosAPISchema.components["schemas"]["Agent"];
 type Build = ArgosAPISchema.components["schemas"]["Build"];
+type BuildSummaryGroup =
+  ArgosAPISchema.components["schemas"]["BuildSummaryGroup"];
+type BuildSummaryDiff =
+  ArgosAPISchema.components["schemas"]["BuildSummaryDiff"];
 type SnapshotDiff = ArgosAPISchema.components["schemas"]["SnapshotDiff"];
 type SnapshotDiffStatus = SnapshotDiff["status"];
 type TestMetrics = ArgosAPISchema.components["schemas"]["TestMetrics"];
@@ -98,6 +104,21 @@ function formatUser(user: User | null | undefined): string {
     return "-";
   }
   return user.name ? `${user.name} (@${user.slug})` : `@${user.slug}`;
+}
+
+function formatAgent(agent: Agent): string {
+  return sanitizeTerminalText(agent.name ?? agent.id);
+}
+
+/** Who did something, and the coding agent that did it for them. */
+function formatAuthor(author: {
+  user: User | null;
+  agent: Agent | null;
+}): string {
+  const { user, agent } = author;
+  return agent
+    ? `${formatUser(user)} via ${formatAgent(agent)}`
+    : formatUser(user);
 }
 
 export function formatMe(user: User): string {
@@ -206,14 +227,29 @@ function formatFlakiness(metrics: TestMetrics): string {
   return `${formatRatio(metrics.flakiness)} (stability ${formatRatio(metrics.stability)}, consistency ${formatRatio(metrics.consistency)})`;
 }
 
+/** The images of a diff: what changed, before and after. */
+function formatDiffFiles(files: {
+  mask: string | null | undefined;
+  base: string | null | undefined;
+  head: string | null | undefined;
+}): string[] {
+  return [
+    `  Mask: ${formatValue(files.mask)}`,
+    `  Base file: ${formatValue(files.base)}`,
+    `  Head file: ${formatValue(files.head)}`,
+  ];
+}
+
 /** Human-readable lines for a single snapshot diff. */
 function formatSnapshotDiff(diff: SnapshotDiff, build: Build): string[] {
   const lines = [
     `${diff.name} [${diff.status}]`,
     `  Review: ${build.url}/${diff.id}`,
-    `  Mask: ${formatValue(diff.url)}`,
-    `  Base file: ${formatValue(diff.base?.url)}`,
-    `  Head file: ${formatValue(diff.head?.url)}`,
+    ...formatDiffFiles({
+      mask: diff.url,
+      base: diff.base?.url,
+      head: diff.head?.url,
+    }),
     `  Score: ${formatValue(diff.score)}`,
     `  Group: ${formatValue(diff.group)}`,
   ];
@@ -242,6 +278,157 @@ export function formatSnapshots(diffs: SnapshotDiff[], build: Build): string {
   ]
     .slice(0, -1)
     .join("\n");
+}
+
+/** Where a change is, and how content moved, in pixels of the screenshot. */
+function formatRect(rect: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): string {
+  return `${rect.width}x${rect.height} at ${rect.x},${rect.y}`;
+}
+
+/** What points at the cause of a change, leaving out what is not known. */
+function formatSummaryDiff(diff: BuildSummaryDiff): string[] {
+  const viewport = diff.viewport
+    ? ` · ${diff.viewport.width}x${diff.viewport.height}`
+    : "";
+  const lines = [`${sanitizeTerminalText(diff.name)} · ${diff.id}${viewport}`];
+  if (diff.pageUrl) {
+    lines.push(`  Page: ${sanitizeTerminalText(diff.pageUrl)}`);
+  }
+  if (diff.score !== null) {
+    lines.push(`  Score: ${diff.score}`);
+  }
+  if (diff.flakiness !== null) {
+    lines.push(`  Flakiness: ${formatRatio(diff.flakiness)}`);
+  }
+  if (diff.changeId) {
+    lines.push(
+      `  Change: ${diff.changeId} · ${formatRuns(diff.occurrences ?? 0, "occurrence")}`,
+    );
+  }
+  if (diff.regions?.length) {
+    lines.push(`  Changed: ${diff.regions.map(formatRect).join("; ")}`);
+  }
+  if (diff.moves?.length) {
+    const moves = diff.moves.map(
+      (move) => `${formatRect(move)} by ${move.dx},${move.dy}`,
+    );
+    lines.push(`  Moved: ${moves.join("; ")}`);
+  }
+  if (diff.textDiff) {
+    lines.push(
+      "  Text diff:",
+      indent(indent(sanitizeTerminalBlock(diff.textDiff))),
+    );
+  }
+  return lines;
+}
+
+function formatSummaryGroup(group: BuildSummaryGroup): string {
+  const { example, diffs, count } = group;
+  const key = group.group ? ` · group ${group.group}` : "";
+  const lines = [
+    `${formatRuns(count, "snapshot")} [${group.status}]${key}`,
+    ...formatDiffFiles({
+      mask: example.diffUrl,
+      base: example.baseUrl,
+      head: example.headUrl,
+    }),
+    ...diffs.flatMap(formatSummaryDiff).map(indent),
+  ];
+  if (count > diffs.length) {
+    lines.push(
+      `  and ${formatCount(count - diffs.length)} more: see \`argos build snapshots\``,
+    );
+  }
+  return lines.join("\n");
+}
+
+function formatIdenticalBuild(
+  identicalBuild: BuildSummary["identicalBuild"],
+): string[] {
+  if (!identicalBuild) {
+    return [];
+  }
+  const { number, status, url, reviews } = identicalBuild;
+  return [
+    `Same changes as: build #${number} [${status}] ${url}`,
+    ...reviews.map(
+      (review) =>
+        `  ${review.state} by ${formatAuthor(review)}, ${review.date}`,
+    ),
+  ];
+}
+
+/** What differs in how the snapshots were captured: a browser update, say. */
+function formatMetadataChanges(
+  changes: BuildSummary["metadataChanges"],
+): string[] {
+  if (changes.length === 0) {
+    return [];
+  }
+  return [
+    "Captured differently:",
+    ...changes.map((change) => {
+      const base = formatValue(sanitizeTerminalText(change.base));
+      const head = formatValue(sanitizeTerminalText(change.head));
+      return `  ${change.field}: ${base} → ${head} (${formatRuns(change.count, "snapshot")})`;
+    }),
+  ];
+}
+
+/** The changes of a build, or why it lists none. */
+function formatSummaryChanges(summary: BuildSummary): string[] {
+  const { groups, pageInfo } = summary;
+  if (isBuildPending(summary)) {
+    return ["Still processing. Try again in a moment."];
+  }
+  if (summary.conclusion === null) {
+    return ["Argos did not compare this build."];
+  }
+  if (groups.length === 0) {
+    return ["No changes to review."];
+  }
+  const hidden = pageInfo.total - groups.length;
+  return [
+    `Changes (${formatRuns(pageInfo.total, "group")})`,
+    ...groups.map(formatSummaryGroup),
+    ...(hidden > 0
+      ? [
+          `${formatRuns(hidden, "more group")}: pass --limit ${pageInfo.total} to see every change.`,
+        ]
+      : []),
+  ];
+}
+
+export function formatBuildSummary(summary: BuildSummary): string {
+  const { head, base } = summary;
+  const header = [
+    `Build #${summary.number} [${summary.status}]`,
+    `Name: ${sanitizeTerminalText(summary.name)}`,
+    `Snapshots: ${formatStats(summary.stats)}`,
+    ...summary.pullRequests.map((pullRequest) =>
+      [
+        `Pull request: #${pullRequest.number}`,
+        sanitizeTerminalText(pullRequest.title),
+        pullRequest.url,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ),
+    `Head: ${sanitizeTerminalText(head.branch)} ${head.sha}`,
+    base
+      ? `Baseline: ${sanitizeTerminalText(base.branch)} ${base.sha}${base.build ? ` (build #${base.build.number})` : ""}`
+      : "Baseline: none",
+    ...formatIdenticalBuild(summary.identicalBuild),
+    ...formatMetadataChanges(summary.metadataChanges),
+    `URL: ${summary.url}`,
+  ].join("\n");
+  return [header, ...formatSummaryChanges(summary)].join("\n\n");
 }
 
 export function formatBuilds(builds: Build[]): string {
@@ -404,9 +591,11 @@ export function formatTestChanges(changes: TestChange[]): string {
       `  Occurrences: ${change.occurrences}`,
       `  First seen: ${formatOccurrence(change.firstSeen)}`,
       `  Last seen: ${formatOccurrence(change.lastSeen)}`,
-      `  Mask: ${formatValue(change.diff.url)}`,
-      `  Base file: ${formatValue(change.diff.base?.url)}`,
-      `  Head file: ${formatValue(change.diff.head?.url)}`,
+      ...formatDiffFiles({
+        mask: change.diff.url,
+        base: change.diff.base?.url,
+        head: change.diff.head?.url,
+      }),
       "",
     ]),
   ]
@@ -705,9 +894,7 @@ const AUDIT_LOG_SOURCE_LABELS = {
 function formatAuditLogClient(actor: AuditLogEntry["actor"]): string | null {
   const parts = [
     actor.source ? AUDIT_LOG_SOURCE_LABELS[actor.source] : null,
-    actor.agent
-      ? sanitizeTerminalText(actor.agent.name ?? actor.agent.id)
-      : null,
+    actor.agent ? formatAgent(actor.agent) : null,
   ].filter(Boolean);
   return parts.length > 0 ? `via ${parts.join(", ")}` : null;
 }
