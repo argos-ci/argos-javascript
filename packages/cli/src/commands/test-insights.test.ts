@@ -96,7 +96,7 @@ describe("argos test-insights", () => {
     );
   });
 
-  it("falls back to the project of a project token", async () => {
+  it("falls back to the project of a project API key", async () => {
     api.respond = (request) =>
       request.url === `${BASE_URL}project`
         ? json({ name: "web", account: { slug: "acme" } })

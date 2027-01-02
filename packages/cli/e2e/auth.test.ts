@@ -78,7 +78,7 @@ describe("auth token storage", () => {
     await expect(getAccessToken()).resolves.toBe("new");
   });
 
-  test("still honors a legacy personal access token", async () => {
+  test("still honors a legacy personal API key", async () => {
     const configPath = getConfigPath();
     await mkdir(dirname(configPath), { recursive: true });
     await writeFile(configPath, JSON.stringify({ token: "arp_legacy" }));

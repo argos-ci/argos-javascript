@@ -31,7 +31,7 @@ export function registerMediaList(media: Command) {
   media
     .command("list")
     .description(
-      "List a project's uploaded media, most recent first. A project token lists its own project",
+      "List a project's uploaded media, most recent first. A project API key lists its own project",
     )
     .addOption(
       new Option(

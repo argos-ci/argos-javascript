@@ -14,7 +14,7 @@ metadata:
   author: argos-ci
   homepage: https://argos-ci.com
   source: https://github.com/argos-ci/argos-javascript
-argument-hint: Needs a personal access token or `argos login` to write explanations (a project token only reads them).
+argument-hint: Needs a personal API key or `argos login` to write explanations (a project API key only reads them).
 ---
 
 # Explain the changes of an Argos build
@@ -27,9 +27,9 @@ together.
 An explanation approves nothing. Never approve a build of your own change: write
 the explanation and let a person decide.
 
-Load the **argos-cli** skill for the token model and the fields of each JSON
-output. Writing an explanation acts as a user, so it needs a personal access
-token or `argos login`. Without one, give the user the explanations in your reply
+Load the **argos-cli** skill for authentication and the fields of each JSON
+output. Writing an explanation acts as a user, so it needs a personal API key
+or `argos login`. Without one, give the user the explanations in your reply
 instead.
 
 ## Workflow

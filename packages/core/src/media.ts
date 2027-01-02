@@ -70,8 +70,8 @@ export interface UploadMediaParameters {
   files: string[];
 
   /**
-   * Argos token. Falls back to `ARGOS_TOKEN` and to CI tokenless
-   * authentication, like every other Argos command.
+   * Argos project or personal API key. Falls back to `ARGOS_TOKEN` and to CI
+   * tokenless authentication, like every other Argos command.
    */
   token?: string;
 
@@ -83,8 +83,8 @@ export interface UploadMediaParameters {
 
   /**
    * Project to upload to, as `owner/project`. Required when authenticating with
-   * a personal access token or a project token linked to several projects;
-   * ignored with a project token linked to a single one, which already
+   * a personal API key or a project API key linked to several projects;
+   * ignored with a project API key linked to a single one, which already
    * identifies it.
    */
   project?: string;

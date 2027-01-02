@@ -114,11 +114,11 @@ describe("argos baseline download", () => {
 
     expect(error.status).not.toBe(0);
     expect(error.stderr).toContain(
-      "No Argos token found. Pass the project's token with --token or set ARGOS_TOKEN.",
+      "No Argos token found. Pass a project API key with --token or set ARGOS_TOKEN.",
     );
   });
 
-  test("explains that a personal access token cannot find the baseline", () => {
+  test("explains that a personal API key cannot find the baseline", () => {
     const error = expectRunToFail(
       ["baseline", "download", "--output", downloadDirectory()],
       { ARGOS_TOKEN: userAccessToken },
@@ -127,7 +127,7 @@ describe("argos baseline download", () => {
     expect(error.status).not.toBe(0);
     expect(error.stderr).toContain("requires a project API key");
     expect(error.stderr).toContain(
-      "Finding the baseline takes the project's token",
+      "Finding the baseline takes a project API key",
     );
   });
 

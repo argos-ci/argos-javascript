@@ -15,7 +15,7 @@ This example showcases Argos Visual Testing running on [CircleCI](https://circle
 
 ## Setup
 
-- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project token](https://argos-ci.com/docs/learn/account-and-access/project-tokens).
+- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project API key](https://argos-ci.com/docs/learn/account-and-access/project-api-keys).
 - Add it as an `ARGOS_TOKEN` [environment variable on CircleCI](https://circleci.com/docs/env-vars) (values are masked in the job output).
 - Replace the placeholder comment in `.circleci/config.yml` with the steps that save your screenshots to `./screenshots`.
 

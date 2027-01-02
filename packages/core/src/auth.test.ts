@@ -206,7 +206,7 @@ describe("resolveArgosToken", () => {
       await expect(
         resolveArgosToken({ ...baseConfig, ciProvider: "gitlab-ci" }),
       ).rejects.toThrow(
-        "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+        "Missing Argos project API key. Set the ARGOS_TOKEN environment variable.",
       );
     });
 
@@ -214,7 +214,7 @@ describe("resolveArgosToken", () => {
       await expect(
         resolveArgosToken({ ...baseConfig, ciProvider: null }),
       ).rejects.toThrow(
-        "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+        "Missing Argos project API key. Set the ARGOS_TOKEN environment variable.",
       );
     });
 
@@ -222,7 +222,7 @@ describe("resolveArgosToken", () => {
       await expect(
         resolveArgosToken({ ...baseConfig, ciProvider: "circleci" }),
       ).rejects.toThrow(
-        "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+        "Missing Argos project API key. Set the ARGOS_TOKEN environment variable.",
       );
     });
   });

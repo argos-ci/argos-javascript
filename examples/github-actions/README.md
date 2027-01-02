@@ -15,7 +15,7 @@ This example showcases Argos Visual Testing running on [GitHub Actions](https://
 
 ## Setup
 
-- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project token](https://argos-ci.com/docs/learn/account-and-access/project-tokens).
+- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project API key](https://argos-ci.com/docs/learn/account-and-access/project-api-keys).
 - Add it as an `ARGOS_TOKEN` [GitHub Actions secret](https://docs.github.com/en/actions/security-guides/encrypted-secrets).
 - Replace the placeholder comment in `.github/workflows/ci.yml` with the steps that save your screenshots to `./screenshots`.
 

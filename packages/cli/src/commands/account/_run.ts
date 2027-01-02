@@ -13,8 +13,8 @@ export type AccountCommandOptions = AccountTargetOptions & {
  * Run an account-scoped command end to end: resolve the account target, run the
  * handler, print the result, and turn any failure into a clean CLI error.
  *
- * Every account endpoint acts as a user, so failures get the personal access
- * token hint.
+ * Every account endpoint acts as a user, so failures get the personal API
+ * key hint.
  */
 export async function runAccountAction<T>(opts: {
   options: AccountCommandOptions;

@@ -11,13 +11,13 @@ export const parallelNonceOption = new Option(
 export type TokenOption = { token?: string | undefined };
 export const tokenOption = new Option(
   "--token <token>",
-  "Argos project token or personal access token",
+  "Argos project or personal API key",
 );
 
 export type ProjectOption = { project?: string | undefined };
 export const projectOption = new Option(
   "--project <slug>",
-  "Project in owner/project format. Also ARGOS_PROJECT. Required when the token is linked to several projects; also disambiguates tokenless authentication when several projects are linked to the same repository",
+  "Project in owner/project format. Also ARGOS_PROJECT. Required when the API key is linked to several projects; also disambiguates tokenless authentication when several projects are linked to the same repository",
 );
 
 export type BuildNameOption = { buildName?: string | undefined };
@@ -56,22 +56,22 @@ export const changeProjectPathOption = new Option(
 
 export const testProjectPathOption = new Option(
   "--project <owner/project>",
-  "Project the snapshot test belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+  "Project the snapshot test belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project API key linked to a single project, which already identifies it",
 );
 
 export const buildProjectPathOption = new Option(
   "--project <owner/project>",
-  "Project the builds belong to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+  "Project the builds belong to, in owner/project format. Also ARGOS_PROJECT. Optional with a project API key linked to a single project, which already identifies it",
 );
 
 export const mediaProjectPathOption = new Option(
   "--project <owner/project>",
-  "Project the media belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+  "Project the media belongs to, in owner/project format. Also ARGOS_PROJECT. Optional with a project API key linked to a single project, which already identifies it",
 );
 
 export const testInsightsProjectPathOption = new Option(
   "--project <owner/project>",
-  "Project to read, in owner/project format. Also ARGOS_PROJECT. Optional with a project token linked to a single project, which already identifies it",
+  "Project to read, in owner/project format. Also ARGOS_PROJECT. Optional with a project API key linked to a single project, which already identifies it",
 );
 
 export type SuiteOption = { suite?: string | undefined };

@@ -15,7 +15,7 @@ const baseEnv: NodeJS.ProcessEnv = {
   ARGOS_PROJECT: "",
 };
 
-/** Read with the e2e project token, which identifies its own project. */
+/** Read with the e2e project API key, which identifies its own project. */
 function runWithProjectToken(args: string[]) {
   return run(args, { ...baseEnv, ARGOS_TOKEN: projectToken });
 }

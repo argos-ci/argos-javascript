@@ -34,11 +34,11 @@ type DownloadOptions = TokenOption &
     mode: "ci" | "monitoring";
   };
 
-// The baseline lookup (`POST /baseline`) only accepts a project token, and the
-// project it searches is the token's own — the one named by --project when the
-// token is linked to several.
+// The baseline lookup (`POST /baseline`) only accepts a project API key, and the
+// project it searches is the API key's own — the one named by --project when the
+// API key is linked to several.
 const PROJECT_TOKEN_HINT =
-  "Finding the baseline takes the project's token: pass it with --token or set ARGOS_TOKEN. The token stored by `argos login` cannot be used.";
+  "Finding the baseline takes a project API key: pass it with --token or set ARGOS_TOKEN. The token stored by `argos login` cannot be used.";
 
 // Failure screenshots are never compared to anything, so they are no one's
 // baseline.
@@ -105,11 +105,11 @@ export function registerBaselineDownload(baseline: Command) {
         const token = await resolveOptionalToken(options);
         if (!token) {
           fail(
-            "No Argos token found. Pass the project's token with --token or set ARGOS_TOKEN.",
+            "No Argos token found. Pass a project API key with --token or set ARGOS_TOKEN.",
           );
         }
         const client = createApiClient(token);
-        // Named on the token's endpoints only when set: a token linked to a
+        // Named on the API key's endpoints only when set: an API key linked to a
         // single project needs no more, one linked to several is rejected
         // without it.
         const projectPath = resolveProjectPath(options);

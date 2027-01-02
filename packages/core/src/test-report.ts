@@ -255,13 +255,13 @@ export interface UploadTestReportParameters {
   apiBaseUrl?: string;
 
   /**
-   * Argos project token.
+   * Argos project API key.
    */
   token?: string;
 
   /**
    * Argos project slug (`account/project`).
-   * Required when the token is linked to several projects.
+   * Required when the API key is linked to several projects.
    * @default process.env.ARGOS_PROJECT
    */
   project?: string;

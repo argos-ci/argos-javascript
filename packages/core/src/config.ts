@@ -28,7 +28,7 @@ const OAUTH_ACCESS_TOKEN_PREFIX = "argos_oat_";
 const mustBeArgosToken = (value: any) => {
   // An `argos login` token is that prefix plus 40 characters, so the 40-character
   // rule below would reject the one token type a human is most likely to hold.
-  // Project and personal access tokens are both exactly 40.
+  // Project and personal API keys are both exactly 40.
   if (
     typeof value === "string" &&
     value.startsWith(OAUTH_ACCESS_TOKEN_PREFIX)
@@ -36,9 +36,7 @@ const mustBeArgosToken = (value: any) => {
     return;
   }
   if (value && value.length !== 40) {
-    throw new Error(
-      "must be a project token or a personal access token (40 characters)",
-    );
+    throw new Error("must be a project or personal API key (40 characters)");
   }
 };
 
@@ -301,13 +299,13 @@ export interface Config {
   branch: string;
 
   /**
-   * Argos project token, or personal access token for user actions.
+   * Argos project API key, or personal API key for user actions.
    */
   token: string | null;
 
   /**
    * Argos project slug (`owner/project`) the build, deployment or media
-   * belongs to. Required with a project token linked to several projects;
+   * belongs to. Required with a project API key linked to several projects;
    * also disambiguates tokenless authentication when multiple Argos projects
    * are linked to the same repository.
    * @example "my-org/my-project"

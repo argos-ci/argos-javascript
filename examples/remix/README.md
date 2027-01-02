@@ -26,7 +26,7 @@ Playwright starts the built app with `npm run start` (see `webServer` in `playwr
 
 ## Integrate with CI
 
-This example shows how to configure GitHub Actions to run Playwright on your CI: see [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml). Add your Argos project token as the `ARGOS_TOKEN` secret, or use [tokenless authentication](https://argos-ci.com/docs/learn/integrations/github-actions-authentication) on GitHub Actions.
+This example shows how to configure GitHub Actions to run Playwright on your CI: see [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml). Add your Argos project API key as the `ARGOS_TOKEN` secret, or use [tokenless authentication](https://argos-ci.com/docs/learn/integrations/github-actions-authentication) on GitHub Actions.
 
 Read the [Argos documentation](https://argos-ci.com/docs) or explore [examples](https://github.com/argos-ci/argos-javascript/tree/main/examples) to find the best way to integrate your CI.
 

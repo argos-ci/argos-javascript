@@ -88,7 +88,7 @@ export async function updateGitLabCommitStatuses(input: {
   pullInterval?: number;
   argosToken: string;
   /**
-   * Argos project, as `owner/project`. Required when the token is linked to
+   * Argos project, as `owner/project`. Required when the API key is linked to
    * several projects.
    */
   argosProject?: string | undefined;

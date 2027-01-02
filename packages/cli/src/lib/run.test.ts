@@ -35,7 +35,7 @@ describe("handleCliError", () => {
     expect(message).toContain("Insufficient scope");
     expect(message).toContain("Run `argos login` again");
     // Switching token type does not add a scope, so that hint would misdirect.
-    expect(message).not.toContain("personal access token");
+    expect(message).not.toContain("personal API key");
   });
 
   it("names the missing scope and the access level that grants it", () => {
@@ -48,7 +48,7 @@ describe("handleCliError", () => {
     );
     expect(message).toContain("does not include `account:admin`");
     expect(message).toContain('choose "Admin" access');
-    expect(message).not.toContain("personal access token");
+    expect(message).not.toContain("personal API key");
   });
 
   it("keeps the token-type hint for other permission failures", () => {
@@ -56,7 +56,7 @@ describe("handleCliError", () => {
       new APIError("Forbidden.", { status: 403 }),
       "user",
     );
-    expect(message).toContain("personal access token");
+    expect(message).toContain("personal API key");
     expect(message).not.toContain("Run `argos login` again");
   });
 
@@ -95,12 +95,12 @@ describe("getScopeHint", () => {
     expect(hint).toContain('choose "Admin" access');
   });
 
-  it("suggests a personal access token for a scope the CLI never requests", () => {
+  it("suggests a personal API key for a scope the CLI never requests", () => {
     const hint = getScopeHint(
       "Insufficient scope. This endpoint requires: builds:write.",
     );
     expect(hint).toBe(
-      "`argos login` cannot grant `builds:write`. Use a personal access token instead (`--token` or `ARGOS_TOKEN`).",
+      "`argos login` cannot grant `builds:write`. Use a personal API key instead (`--token` or `ARGOS_TOKEN`).",
     );
   });
 

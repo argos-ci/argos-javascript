@@ -1081,7 +1081,7 @@ function formatTokenExpiration(expireAt: string | null): string {
     : expireAt;
 }
 
-/** The details of a project token, under its title line. */
+/** The details of a project API key, under its title line. */
 function formatProjectTokenDetails(token: ProjectToken): string[] {
   return [
     `  Projects: ${formatValue(token.projects.join(", "))}`,
@@ -1092,14 +1092,14 @@ function formatProjectTokenDetails(token: ProjectToken): string[] {
   ];
 }
 
-// Token names are typed by whoever created the token, so they are sanitized
-// like any remote text.
+// API key names are typed by whoever created them, so they are sanitized like
+// any remote text.
 export function formatProjectTokens(tokens: ProjectToken[]): string {
   if (tokens.length === 0) {
-    return "No tokens found.";
+    return "No API keys found.";
   }
   return [
-    `Tokens (${tokens.length})`,
+    `API keys (${tokens.length})`,
     "",
     ...tokens.flatMap((token) => [
       `${sanitizeTerminalText(token.name)} · ${token.id}`,
@@ -1113,12 +1113,12 @@ export function formatProjectTokens(tokens: ProjectToken[]): string {
 
 export function formatCreatedProjectToken(token: CreatedProjectToken): string {
   return [
-    `Created token ${sanitizeTerminalText(token.name)} · ${token.id}`,
+    `Created API key ${sanitizeTerminalText(token.name)} · ${token.id}`,
     ...formatProjectTokenDetails(token),
     "",
     token.token,
     "",
-    "Save this token now: Argos does not store it and will not show it again.",
+    "Save this API key now: Argos does not store it and will not show it again.",
   ].join("\n");
 }
 

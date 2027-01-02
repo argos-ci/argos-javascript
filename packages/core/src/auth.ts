@@ -16,7 +16,7 @@ import { debug, maskToken } from "./debug";
 export class MissingArgosTokenError extends Error {
   constructor() {
     super(
-      "Missing Argos project token. Set the ARGOS_TOKEN environment variable.",
+      "Missing Argos project API key. Set the ARGOS_TOKEN environment variable.",
     );
     this.name = "MissingArgosTokenError";
   }

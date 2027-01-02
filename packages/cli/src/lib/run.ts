@@ -12,8 +12,8 @@ import {
 export type BaseCommandOptions = TargetOptions & { json?: boolean | undefined };
 
 const USER_AUTH_HINT =
-  "Ensure your token is a personal access token with access to this project. " +
-  "Project tokens (ARGOS_TOKEN in CI) can read build data but cannot act as a user.";
+  "Use a personal API key with access to this project. " +
+  "Project API keys (ARGOS_TOKEN in CI) can read build data but cannot act as a user.";
 
 /**
  * A scope rejection, as opposed to any other 403: the token is valid and the
@@ -48,7 +48,7 @@ function formatScopes(scopes: readonly string[]): string {
 /**
  * How to get the scopes an `argos login` session is missing. A session lacks a
  * scope for one of three reasons, each with its own fix: the CLI never asks for
- * it (only a personal access token helps), it is an admin scope left out by the
+ * it (only a personal API key helps), it is an admin scope left out by the
  * consent screen's default access level, or the session was granted before the
  * CLI asked for it.
  */
@@ -61,7 +61,7 @@ export function getScopeHint(message: string): string {
   if (ungrantable.length > 0) {
     return (
       `\`argos login\` cannot grant ${formatScopes(ungrantable)}. ` +
-      "Use a personal access token instead (`--token` or `ARGOS_TOKEN`)."
+      "Use a personal API key instead (`--token` or `ARGOS_TOKEN`)."
     );
   }
   const needsAdmin = required.some(

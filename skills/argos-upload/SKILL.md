@@ -15,7 +15,7 @@ metadata:
   author: argos-ci
   homepage: https://argos-ci.com
   source: https://github.com/argos-ci/argos-javascript
-argument-hint: Needs a token (ARGOS_TOKEN, --token, or `argos login`); add `--project <owner/project>` when using a personal access token or a project token linked to several projects.
+argument-hint: Needs an API key (ARGOS_TOKEN or --token) or `argos login`; add `--project <owner/project>` when using a personal API key or a project API key linked to several projects.
 ---
 
 # Argos media upload
@@ -219,19 +219,19 @@ uploading it anyway.
 ## Authentication
 
 Media belongs to a **project**, so it inherits that project's access — including
-transferring with it. With a personal access token, pass `--project
-<owner/project>` (or set `ARGOS_PROJECT`); a project token linked to a single
+transferring with it. With a personal API key, pass `--project
+<owner/project>` (or set `ARGOS_PROJECT`); a project API key linked to a single
 project already identifies it, one linked to several needs `--project` too.
 
-| Command                         | Token                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------ |
-| `media upload`, `update`        | Project token (`ARGOS_TOKEN`, or tokenless CI) or PAT with review access |
-| `media get`, `list`, `versions` | Project token or PAT with access to the project                          |
-| `media delete`                  | Project token or PAT with project admin                                  |
-| `media comment …`               | Personal access token (a comment has an author)                          |
+| Command                         | API key                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `media upload`, `update`        | Project API key (`ARGOS_TOKEN`, or tokenless CI) or personal API key with review access |
+| `media get`, `list`, `versions` | Project API key or personal API key with access to the project                          |
+| `media delete`                  | Project API key or personal API key with project admin                                  |
+| `media comment …`               | Personal API key (a comment has an author)                                              |
 
-Every `media comment` command needs a personal access token, reading included: a
-project token can list the media a review is about but not the review itself.
+Every `media comment` command needs a personal API key, reading included: a
+project API key can list the media a review is about but not the review itself.
 
 ## What it costs
 

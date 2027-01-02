@@ -11,11 +11,11 @@ import { parseProjectPathOrFail, type ProjectPath } from "./project";
 /**
  * Authentication mode for a build-scoped command:
  *
- * - `project`: read-only build data. Accepts a project token or a personal
- *   access token (`--token` / `ARGOS_TOKEN` / `argos login`); the project path
+ * - `project`: read-only build data. Accepts a project or personal API key
+ *   (`--token` / `ARGOS_TOKEN` / `argos login`); the project path
  *   is resolved from the `/project` endpoint when not provided in the reference
  *   or via `--project`.
- * - `user`: actions taken as a person, a review say. Requires a personal access token
+ * - `user`: actions taken as a person, a review say. Requires a personal API key
  *   (`--token` / `ARGOS_TOKEN` / `argos login`); the project path must come from
  *   the build URL or `--project`.
  */
@@ -151,8 +151,8 @@ export async function resolveBuildTarget(
  *
  * With `auth: "project"` a missing project path falls back to the token's own
  * project, the way {@link resolveBuildTarget} does — that only resolves for a
- * project token, so read-only commands work out of the box in CI. `auth: "user"`
- * requires the path, since a personal access token is not bound to a project.
+ * project API key, so read-only commands work out of the box in CI. `auth: "user"`
+ * requires the path, since a personal API key is not bound to a project.
  */
 export async function resolveProjectTarget(
   options: TargetOptions,
@@ -176,7 +176,7 @@ export async function resolveProjectTarget(
  * Resolve an account-scoped command target: an authenticated client and the
  * account slug, taken from `--account <slug>` or the `ARGOS_ACCOUNT`
  * environment variable. Account endpoints all act as a user, so the token must
- * be a personal access token scoped to that account.
+ * be a personal API key scoped to that account.
  */
 export async function resolveAccountTarget(
   options: AccountTargetOptions,

@@ -27,7 +27,7 @@ export type ChangeActionContext = {
  * Register a `change <name> <changeId>` command that runs `perform` and prints
  * the updated change. Both change actions (ignore, unignore) share the same
  * shape and differ only by the endpoint they hit. They act as a user, so they
- * need a personal access token, and the project comes from `--project` or
+ * need a personal API key, and the project comes from `--project` or
  * `ARGOS_PROJECT` since a change id does not carry the account slug.
  */
 export function defineChangeAction(opts: {
