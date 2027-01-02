@@ -24,6 +24,10 @@ type TestChangeOccurrence =
 type Change = ArgosAPISchema.components["schemas"]["Change"];
 type BuildReview = ArgosAPISchema.components["schemas"]["BuildReview"];
 type Comment = ArgosAPISchema.components["schemas"]["Comment"];
+export type Explanation =
+  ArgosAPISchema.components["schemas"]["BuildExplanation"];
+type BuildExplanations =
+  ArgosAPISchema.operations["listBuildExplanations"]["responses"][200]["content"]["application/json"];
 type User = ArgosAPISchema.components["schemas"]["User"];
 type Project = ArgosAPISchema.components["schemas"]["Project"];
 type AccountAnalytics =
@@ -808,6 +812,33 @@ export function formatComments(comments: Comment[]): string {
   ]
     .slice(0, -1)
     .join("\n");
+}
+
+export function formatExplanation(explanation: Explanation): string {
+  const { screenshotDiffIds, createdAt, updatedAt } = explanation;
+  return [
+    `Explanation #${explanation.id} [${explanation.verdict}]`,
+    `Author: ${formatAuthor(explanation)}`,
+    `Written on: build #${explanation.buildNumber}, ${createdAt}`,
+    ...(updatedAt === createdAt ? [] : [`Updated: ${updatedAt}`]),
+    `Covers: ${formatRuns(screenshotDiffIds.length, "diff")} (${screenshotDiffIds.join(", ")})`,
+    "",
+    indent(sanitizeTerminalBlock(explanation.reason)),
+  ].join("\n");
+}
+
+export function formatExplanations(data: BuildExplanations): string {
+  const { explanations, unexplainedScreenshotDiffIds: unexplained } = data;
+  if (explanations.length === 0) {
+    return "No explanations found.";
+  }
+  return [
+    `Explanations (${explanations.length})`,
+    ...explanations.map(formatExplanation),
+    unexplained.length > 0
+      ? `Not explained: ${formatRuns(unexplained.length, "diff")} (${unexplained.join(", ")})`
+      : "Every change is explained.",
+  ].join("\n\n");
 }
 
 export function formatAccount(account: AccountDetails): string {

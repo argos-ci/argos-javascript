@@ -46,7 +46,7 @@ export const jsonOption = new Option(
 export type ProjectPathOption = { project?: string | undefined };
 export const projectPathOption = new Option(
   "--project <owner/project>",
-  "Project path in owner/project format. Required for build-number references on review and comment commands",
+  "Project the build belongs to, in owner/project format. Also ARGOS_PROJECT. Required with a build number, not with a build URL",
 );
 
 export const changeProjectPathOption = new Option(
