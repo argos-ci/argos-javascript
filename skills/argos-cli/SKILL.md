@@ -20,7 +20,7 @@ metadata:
   author: argos-ci
   homepage: https://argos-ci.com
   source: https://github.com/argos-ci/argos-javascript
-argument-hint: Needs a token (ARGOS_TOKEN, --token, or `argos login`); add `--project owner/project` for build-number refs on review/comment commands, for every `change`, `project` and `automation` command, for `test`, `test-insights`, `test-run` and `test-case` commands unless the token is a project token, and for every command when the project token is linked to several projects; `--account <slug>` (or ARGOS_ACCOUNT) for every `account` and `webhook` command.
+argument-hint: Needs a token (ARGOS_TOKEN, --token, or `argos login`); add `--project owner/project` for build-number refs on commands that act as a user (review, comment…), for every `change`, `project` and `automation` command, for `test`, `test-insights`, `test-run` and `test-case` commands unless the token is a project token, and for every command when the project token is linked to several projects; `--account <slug>` (or ARGOS_ACCOUNT) for every `account` and `webhook` command.
 ---
 
 # Argos CLI
@@ -70,7 +70,7 @@ There are two token types. Pick one by command:
 
 | Commands                                                                                                                                                                                                                                                                                                                                                                       | Token                       | Resolution order                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------- |
-| `build list`, `build get`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`, `test-insights`, `test-run list`, `test-case *`                                          | Project token               | `--token` › `ARGOS_TOKEN`                   |
+| `build list`, `build get`, `build summary`, `build snapshots`, `build download`, `baseline download`, `test list`, `test get`, `test changes`, `change list`, `project get`, `project deployments`, `project domain get`, `media get`, `media list`, `media versions`, `media update`, `media delete`, `test-insights`, `test-run list`, `test-case *`                         | Project token               | `--token` › `ARGOS_TOKEN`                   |
 | `review *`, `comment *`, `test comment *`, `media comment *`, `test subscribe` / `unsubscribe`, `test resolve` / `unresolve`, `build subscribe` / `unsubscribe`, `change ignore` / `unignore`, `account *`, `project update`, `project transfer`, `project contributor *`, `project token *`, `project domain set`, `automation *`, `webhook *`, `analytics`, `create-project` | Personal access token (PAT) | `--token` › `ARGOS_TOKEN` › `argos login`   |
 | `upload`, `finalize`, `skip`, `deploy`, `media upload`                                                                                                                                                                                                                                                                                                                         | CI / project token          | `--token` › `ARGOS_TOKEN` (or tokenless CI) |
 
@@ -96,7 +96,7 @@ humans, not CI.
 
 ## Commands
 
-- **Inspect**: `build list [--branch <b>] [--commit <sha>] [--search <q>]` · `build get <ref>` · `build snapshots <ref> [--needs-review] [--metrics-period 24h|3d|7d|30d|90d]` · `build subscribe|unsubscribe <ref>`
+- **Inspect**: `build list [--branch <b>] [--commit <sha>] [--search <q>]` · `build get <ref>` · `build summary <ref> [--limit <groups>]` (what changed and where to look for the reason: start here to review) · `build snapshots <ref> [--needs-review] [--metrics-period 24h|3d|7d|30d|90d]` · `build subscribe|unsubscribe <ref>`
 - **Export**: `build download <ref> [-o <dir>]` · `baseline download [-o <dir>] [--branch <b>] [--build-name <name>] [--mode ci|monitoring]`
 - **Compare locally** (no token, nothing uploaded): `diff <baseline> <screenshots> [--diff <preset|json>] [-o <dir>]` (two directories or two images)
 - **Review**: `review list <ref>` · `review create <ref> --event <approve|reject|comment> [--body <md>]` · `review dismiss <ref> <reviewId>` · `review reviewer list <ref>` · `review reviewer add|remove <ref> <userId...>`
@@ -136,6 +136,18 @@ coordinates (`0.62,0.34` is 62% across, 34% down). Use `--anchor-area
 whole component or region, and `--anchor-point <x,y>` only when it is about one
 spot. Build comments also take `--anchor-lines <from,to>` for a text snapshot.
 
+`build summary --json` is the compact way into a build. `groups` holds the
+changes to review, those that look alike together: `count` of them, the first 10
+in `diffs`, and the images of one in `example` (`baseUrl` before, `headUrl` after,
+`diffUrl` the mask). Each diff says where it changed (`regions`, in pixels), what
+only moved (`moves`), what changed in the text or the ARIA snapshot (`textDiff`),
+and how flaky it is (`flakiness`, `occurrences`, `changeId`). `identicalBuild` is
+an earlier build of the branch with the same changes, with its reviews, and
+`metadataChanges` what differs in how they were captured: the browser, its
+viewport, the SDK. It returns 20 groups unless `--limit` says otherwise, out of
+`pageInfo.total`. Use `build snapshots` for the full metadata of each snapshot,
+or for the diffs a group leaves out.
+
 `build snapshots --json` enriches each diff with `test.metrics` (flakiness:
 `stability`, `consistency`, `flakiness`, all from 0 to 1) and, on a change, `change`
 (`id`, `ignored`, `occurrences`). High `occurrences` or `flakiness` flags a
@@ -151,7 +163,7 @@ in that zone, and a date in `--to` includes the whole day.
 Review a build (inspect with a project token, decide with a PAT):
 
 ```bash
-ARGOS_TOKEN=<project-token> argos build snapshots <ref> --needs-review --json
+ARGOS_TOKEN=<project-token> argos build summary <ref> --json
 argos review create <ref> --token <pat> --event approve --json
 # regression: argos review create <ref> --token <pat> --event reject --body "..."
 ```
