@@ -12,8 +12,8 @@ export const DIFF_PRESETS = [
 /**
  * Named diff settings:
  * - `strict`: every changed pixel, except anti-aliasing.
- * - `sensitive`: changes from 5 pixels, including a one-shade color change on
- *   a small element.
+ * - `sensitive`: changes from 5 pixels, and faint color changes over 1% of the
+ *   screenshot.
  * - `standard` (default): changes from 20 pixels, and faint color changes over
  *   3% of the screenshot.
  * - `tolerant`: changes from 50 pixels, and faint color changes over 10% of
