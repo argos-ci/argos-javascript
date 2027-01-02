@@ -7,10 +7,9 @@ description: >
   pull request, where Argos posts and maintains the comment itself. Use whenever
   you have produced a visual artifact — a Playwright video or trace screenshot, a
   before/after of a UI change, a recording of a reproduction — and need it visible
-  to a human who cannot run your shell. GitHub has no public API for comment
-  attachments, so this is how an agent working from a terminal gets an image into
-  a pull request at all. Also covers reading back the comments a human pinned to
-  those screenshots, so you can act on visual feedback you cannot see.
+  to a human who cannot run your shell. The human can pin comments to the exact
+  spot on the image, and every new upload updates the same link. Also covers
+  reading those comments back, so you can act on visual feedback you cannot see.
 license: MIT
 metadata:
   author: argos-ci
