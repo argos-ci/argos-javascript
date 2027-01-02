@@ -509,13 +509,13 @@ export interface paths {
         };
         /**
          * List the comments on a media
-         * @description List the comments on an uploaded media, oldest first. A comment may carry an `anchor` pinning it to a point or an area of the image, which is how reviewers mark up a screenshot.
+         * @description List the comments on an uploaded media, oldest first. A comment may carry an `anchor` pinning it to a point or an area of the image, which is how reviewers mark up an uploaded image. For the comments on a build's screenshots, use `listBuildComments`.
          */
         get: operations["listMediaComments"];
         put?: never;
         /**
          * Post a comment (or reply) on a media
-         * @description Post a comment on an uploaded media. Start a new thread, or reply to an existing one with `threadId`. Pass an `anchor` to pin the comment to a point or an area of the image (normalized coordinates, so it survives any scaling). This is how a reviewer marks up a screenshot.
+         * @description Post a comment on a media uploaded with `createMedia`. Start a new thread, or reply to an existing one with `threadId`. Pass an `anchor` to pin the comment to a point or an area of the image (normalized coordinates, so it survives any scaling). For a screenshot of a build, use `createBuildComment` instead.
          */
         post: operations["createMediaComment"];
         delete?: never;
@@ -1309,7 +1309,7 @@ export interface paths {
         };
         /**
          * List a project's builds
-         * @description List the builds of a project, most recent first. Results are paginated. Use `search` to match builds by name, branch or commit, and `distinctName` to return only the latest build per name and commit.
+         * @description List the builds of a project, most recent first. Results are paginated. Use `search` to match builds by name, branch or commit, `author` to keep the builds of one pull request author, and `distinctName` to return only the latest build of each name.
          */
         get: operations["listBuilds"];
         put?: never;
@@ -1331,7 +1331,7 @@ export interface paths {
          * List a project's events
          * @description Read the events of a project in the order they happened: builds completing and getting reviewed, deployments being created and becoming ready, resolved snapshot tests regressing. Each event has the same shape as the body of a webhook request.
          *
-         *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some were deleted before you read them.
+         *     The list is a feed: pass the `cursor` of each response to the next request to get the events that happened since. When `hasMore` is true, request again right away. Events are kept 7 days: `truncated` is true when some after your cursor were skipped, because they were deleted or are older than `maxAgeMs`.
          *
          *     With a project API key, the events name no user: the `user` and `dismissedBy` of a `build.reviewed` event and the `resolvedBy` of a `test.regressed` event are null.
          */
@@ -1353,9 +1353,29 @@ export interface paths {
         };
         /**
          * Get a build
-         * @description Retrieve a single build by its number within a project, including its status and metadata.
+         * @description Retrieve a single build by its number within a project, including its status, its metadata, its pull requests and its baseline build. Use `getBuildSummary` to see what changed in it.
          */
         get: operations["getBuild"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{owner}/{project}/builds/{buildNumber}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a compact summary of a build
+         * @description Get what changed in a build and where to look for the reason, in one compact response: its pull request, its baseline build, the changes that need a review with those that look alike together, where each one changed, an earlier build with identical changes and how it was reviewed, and what differs in the browser or the SDK. Start here to review a build. Use `listBuildDiffs` for the full metadata of each snapshot, or for the diffs a group leaves out.
+         */
+        get: operations["getBuildSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1559,7 +1579,7 @@ export interface paths {
         put?: never;
         /**
          * Post a comment (or reply) on a build
-         * @description Post a comment on a build. Start a new thread, reply to an existing one with `threadId`, optionally anchor the comment to a screenshot diff (and to a point, an area or a line range on it with `anchor`), or attach it to your pending review with `addToReview`.
+         * @description Post a comment on a build. Start a new thread, reply to an existing one with `threadId`, or attach it to your pending review with `addToReview`. To comment on one of the build's screenshots, pass the `id` of its diff from `listBuildDiffs` as `screenshotDiffId`, and pin it to a point, an area or a line range with `anchor`.
          */
         post: operations["createBuildComment"];
         delete?: never;
@@ -3631,13 +3651,15 @@ export interface components {
             name: string;
             /** @description How Argos compared the build: "check" against a baseline, "reference" auto-approved (built on an auto-approved branch), "orphan" with no baseline found, "skipped" with nothing compared and always green. Null until Argos compares the build. */
             type: ("reference" | "check" | "orphan" | "skipped") | null;
+            /** @description Whether the build uploaded only some of the snapshots. The ones it left out count as "removed" in `stats` but need no review, and the build is not eligible as a baseline. */
+            subset: boolean;
             /** @description The head reference of the build */
             head: components["schemas"]["BuildGitReference"];
             /** @description The base reference of the build */
             base: components["schemas"]["BuildGitReference"] | null;
-            /** @description The status of the build */
+            /** @description The review outcome ("accepted" or "rejected") if there is one, otherwise the conclusion, otherwise where processing stands. "no-changes" and "accepted" pass. "changes-detected" waits for a review, except on an auto-approved build, which passes. "pending" waits for uploads or for its turn, "progress" is being compared, "expired" was still pending after 2 hours, "error" could not be compared, and "aborted" was stopped because the account could take no more screenshots. */
             status: ("accepted" | "rejected") | ("no-changes" | "changes-detected") | ("expired" | "pending" | "progress" | "error" | "aborted");
-            /** @description The conclusion of the build */
+            /** @description What the comparison found, whatever the review says. Null until the comparison is done. */
             conclusion: ("no-changes" | "changes-detected") | null;
             /** @description Stats of the diffs present in the build */
             stats: {
@@ -4195,6 +4217,301 @@ export interface components {
             user: components["schemas"]["User"];
             level: components["schemas"]["ProjectUserLevel"];
         };
+        /** @description Build, with its pull requests and its baseline build */
+        BuildDetail: {
+            id: components["schemas"]["BuildId"];
+            /**
+             * @description The build number
+             * @example 42
+             */
+            number: number;
+            /**
+             * @description The build name, which tells apart several builds on one commit. "default" when the build was created without one.
+             * @example default
+             */
+            name: string;
+            /** @description How Argos compared the build: "check" against a baseline, "reference" auto-approved (built on an auto-approved branch), "orphan" with no baseline found, "skipped" with nothing compared and always green. Null until Argos compares the build. */
+            type: ("reference" | "check" | "orphan" | "skipped") | null;
+            /** @description Whether the build uploaded only some of the snapshots. The ones it left out count as "removed" in `stats` but need no review, and the build is not eligible as a baseline. */
+            subset: boolean;
+            /** @description The head reference of the build */
+            head: components["schemas"]["BuildGitReference"];
+            /** @description The baseline of the build */
+            base: {
+                /** @description The commit SHA */
+                sha: components["schemas"]["GitCommitSha"];
+                /** @description The branch name */
+                branch: string;
+                /** @description The build the snapshots were compared to. Null when the baseline was put together from several builds. */
+                build: {
+                    /**
+                     * @description The build number
+                     * @example 42
+                     */
+                    number: number;
+                    /**
+                     * Format: uri
+                     * @description The URL of the build
+                     */
+                    url: string;
+                } | null;
+            } | null;
+            /** @description The review outcome ("accepted" or "rejected") if there is one, otherwise the conclusion, otherwise where processing stands. "no-changes" and "accepted" pass. "changes-detected" waits for a review, except on an auto-approved build, which passes. "pending" waits for uploads or for its turn, "progress" is being compared, "expired" was still pending after 2 hours, "error" could not be compared, and "aborted" was stopped because the account could take no more screenshots. */
+            status: ("accepted" | "rejected") | ("no-changes" | "changes-detected") | ("expired" | "pending" | "progress" | "error" | "aborted");
+            /** @description What the comparison found, whatever the review says. Null until the comparison is done. */
+            conclusion: ("no-changes" | "changes-detected") | null;
+            /** @description Stats of the diffs present in the build */
+            stats: {
+                /** @description Added snapshots */
+                added: number;
+                /** @description Removed snapshots */
+                removed: number;
+                /** @description Unchanged snapshots */
+                unchanged: number;
+                /** @description Changed snapshots */
+                changed: number;
+                /** @description Ignored snapshots */
+                ignored: number;
+                /** @description Failure screenshots */
+                failure: number;
+                /** @description Retry failure screenshots */
+                retryFailure: number;
+                /** @description Total number of snapshots */
+                total: number;
+            } | null;
+            metadata: {
+                /** @description Test suite report */
+                testReport?: {
+                    /**
+                     * @description Status of the test suite
+                     * @enum {string}
+                     */
+                    status: "passed" | "failed" | "timedout" | "interrupted";
+                    stats?: {
+                        /** @description Date when the test suite started */
+                        startTime?: string;
+                        /** @description Duration of the test suite in milliseconds */
+                        duration?: number;
+                    };
+                };
+            } | null;
+            /**
+             * Format: uri
+             * @description The URL of the build
+             */
+            url: string;
+            /** @description The notification payload for the build */
+            notification: {
+                description: string;
+                context: string;
+                github: {
+                    /** @enum {string} */
+                    state: "pending" | "success" | "error" | "failure";
+                };
+                gitlab: {
+                    /** @enum {string} */
+                    state: "pending" | "running" | "success" | "failed" | "canceled";
+                };
+                origin: {
+                    /** @enum {string} */
+                    status: "queued" | "in_progress" | "completed";
+                    conclusion: ("success" | "failure") | null;
+                };
+                /** Format: uri */
+                url: string;
+            } | null;
+            /** @description The pull request the build is for: one at most, several for a merge queue group, none for a branch */
+            pullRequests: components["schemas"]["BuildPullRequest"][];
+        };
+        /** @description Pull request a build is for */
+        BuildPullRequest: {
+            /** @description Number of the pull request, or of the GitLab merge request */
+            number: number;
+            /** @description Null when Argos does not know it, as on GitLab */
+            title: string | null;
+            /** @description Null when the project has no repository linked */
+            url: string | null;
+        };
+        /** @description What changed in a build, and where to look for the reason */
+        BuildSummary: {
+            /**
+             * @description The build number
+             * @example 42
+             */
+            number: number;
+            /**
+             * Format: uri
+             * @description The URL of the build
+             */
+            url: string;
+            /**
+             * @description The build name, which tells apart several builds on one commit. "default" when the build was created without one.
+             * @example default
+             */
+            name: string;
+            /** @description How Argos compared the build: "check" against a baseline, "reference" auto-approved (built on an auto-approved branch), "orphan" with no baseline found, "skipped" with nothing compared and always green. Null until Argos compares the build. */
+            type: ("reference" | "check" | "orphan" | "skipped") | null;
+            /** @description Whether the build uploaded only some of the snapshots. The ones it left out count as "removed" in `stats` but need no review, and the build is not eligible as a baseline. */
+            subset: boolean;
+            /** @description The review outcome ("accepted" or "rejected") if there is one, otherwise the conclusion, otherwise where processing stands. "no-changes" and "accepted" pass. "changes-detected" waits for a review, except on an auto-approved build, which passes. "pending" waits for uploads or for its turn, "progress" is being compared, "expired" was still pending after 2 hours, "error" could not be compared, and "aborted" was stopped because the account could take no more screenshots. */
+            status: ("accepted" | "rejected") | ("no-changes" | "changes-detected") | ("expired" | "pending" | "progress" | "error" | "aborted");
+            /** @description What the comparison found, whatever the review says. Null until the comparison is done. */
+            conclusion: ("no-changes" | "changes-detected") | null;
+            /** @description Stats of the diffs present in the build */
+            stats: {
+                /** @description Added snapshots */
+                added: number;
+                /** @description Removed snapshots */
+                removed: number;
+                /** @description Unchanged snapshots */
+                unchanged: number;
+                /** @description Changed snapshots */
+                changed: number;
+                /** @description Ignored snapshots */
+                ignored: number;
+                /** @description Failure screenshots */
+                failure: number;
+                /** @description Retry failure screenshots */
+                retryFailure: number;
+                /** @description Total number of snapshots */
+                total: number;
+            } | null;
+            /** @description The head reference of the build */
+            head: components["schemas"]["BuildGitReference"];
+            /** @description The baseline of the build */
+            base: {
+                /** @description The commit SHA */
+                sha: components["schemas"]["GitCommitSha"];
+                /** @description The branch name */
+                branch: string;
+                /** @description The build the snapshots were compared to. Null when the baseline was put together from several builds. */
+                build: {
+                    /**
+                     * @description The build number
+                     * @example 42
+                     */
+                    number: number;
+                    /**
+                     * Format: uri
+                     * @description The URL of the build
+                     */
+                    url: string;
+                } | null;
+            } | null;
+            /** @description The pull request the build is for: one at most, several for a merge queue group, none for a branch */
+            pullRequests: components["schemas"]["BuildPullRequest"][];
+            /** @description An earlier build of the same branch with exactly the same changes, down to the images. The latest one that was accepted or rejected, or else the latest one. */
+            identicalBuild: {
+                /**
+                 * @description The build number
+                 * @example 42
+                 */
+                number: number;
+                /**
+                 * Format: uri
+                 * @description The URL of the build
+                 */
+                url: string;
+                sha: components["schemas"]["GitCommitSha"];
+                /** @description The review outcome ("accepted" or "rejected") if there is one, otherwise the conclusion, otherwise where processing stands. "no-changes" and "accepted" pass. "changes-detected" waits for a review, except on an auto-approved build, which passes. "pending" waits for uploads or for its turn, "progress" is being compared, "expired" was still pending after 2 hours, "error" could not be compared, and "aborted" was stopped because the account could take no more screenshots. */
+                status: ("accepted" | "rejected") | ("no-changes" | "changes-detected") | ("expired" | "pending" | "progress" | "error" | "aborted");
+                /** @description The reviews submitted on it and not dismissed, oldest first */
+                reviews: {
+                    /**
+                     * @description State of a build review: approved, rejected, commented (neutral) or pending (an unsubmitted draft).
+                     * @enum {string}
+                     */
+                    state: "approved" | "rejected" | "commented" | "pending";
+                    /** @description The user who submitted the review. */
+                    user: components["schemas"]["User"] | null;
+                    /** @description The coding agent that submitted the review on the reviewer's behalf. Null when they submitted it themselves. */
+                    agent: components["schemas"]["Agent"] | null;
+                    /** @description Date the review was created. */
+                    date: string;
+                }[];
+            } | null;
+            /** @description What differs in how the changed snapshots and their baselines were captured: SDK, browser, automation library, viewport, color scheme, media type and locale. Empty when nothing does. */
+            metadataChanges: {
+                /**
+                 * @description Path in the metadata of a snapshot
+                 * @example browser.version
+                 */
+                field: string;
+                base: string | null;
+                head: string | null;
+                /** @description Number of changed snapshots it applies to */
+                count: number;
+            }[];
+            /** @description The changes that need a review, those that look alike together. Empty until the comparison is done. */
+            groups: components["schemas"]["BuildSummaryGroup"][];
+            /** @description Page information of the groups */
+            pageInfo: components["schemas"]["PageInfo"];
+        };
+        /** @description Changes that look alike */
+        BuildSummaryGroup: {
+            /** @description Grouping key, as in the list of diffs. Null for a change that looks like no other. */
+            group: string | null;
+            /**
+             * @description Status of the snapshot diff
+             * @enum {string}
+             */
+            status: "pending" | "removed" | "failure" | "added" | "changed" | "unchanged" | "retryFailure" | "ignored";
+            /** @description Number of diffs in the group */
+            count: number;
+            /** @description Files of the first diff of the group */
+            example: {
+                /** @description URL of the baseline snapshot */
+                baseUrl: string | null;
+                /** @description URL of the snapshot of the build */
+                headUrl: string | null;
+                /** @description URL of the diff image */
+                diffUrl: string | null;
+            };
+            /** @description The first 10 diffs of the group */
+            diffs: components["schemas"]["BuildSummaryDiff"][];
+        };
+        /** @description Snapshot diff that needs a review */
+        BuildSummaryDiff: {
+            /** @description Identifier of the snapshot diff, as in the list of diffs */
+            id: string;
+            /** @description Name of the snapshot */
+            name: string;
+            /** @description URL of the page that was captured, cut after 200 characters */
+            pageUrl: string | null;
+            /** @description Viewport the page was captured in */
+            viewport: {
+                width: number;
+                height: number;
+            } | null;
+            /** @description How much the snapshot changed, from 0 (unchanged) to 1. For an image, the share of the image that changed. For a text file, 1 as soon as the files differ. Null until the comparison is done, and when there is nothing to compare: an added or a removed snapshot. */
+            score: number | null;
+            /** @description Identifier of the snapshot test */
+            testId: string | null;
+            /** @description Flakiness score of the snapshot test over the last 7 days, between 0 (stable) and 1. Argos flags a snapshot test as flaky from `0.35`. */
+            flakiness: number | null;
+            /** @description Identifier of the change, to ignore it when it is flaky. Null for an added or a removed snapshot, and for a text file. */
+            changeId: string | null;
+            /** @description Number of auto-approved builds that saw this change over the last 7 days. A high count is a strong flakiness signal. */
+            occurrences: number | null;
+            /** @description Where the image changed, in pixels of the screenshot: at most 5 rectangles that together hold every changed pixel, except content that only moved. Absent when there is no image to compare. */
+            regions?: {
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+            }[];
+            /** @description Content that moved without changing: where it is now, and by how many pixels it moved. At most 5, the largest first. Absent when nothing moved. */
+            moves?: {
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+                dx: number;
+                dy: number;
+            }[];
+            /** @description Unified diff of the text file or, for a screenshot, of the ARIA snapshot attached to it, which names the elements that changed. Cut after 40 lines. Absent when no text changed, or when nearly all of it did. */
+            textDiff?: string;
+        };
         /** @description Snapshot diff */
         SnapshotDiff: {
             /** @description Unique identifier of the snapshot diff */
@@ -4206,7 +4523,7 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "removed" | "failure" | "added" | "changed" | "unchanged" | "retryFailure" | "ignored";
-            /** @description Similarity score between snapshots */
+            /** @description How much the snapshot changed, from 0 (unchanged) to 1. For an image, the share of the image that changed. For a text file, 1 as soon as the files differ. Null until the comparison is done, and when there is nothing to compare: an added or a removed snapshot. */
             score: number | null;
             /** @description Grouping key for the snapshot diff */
             group: string | null;
@@ -4548,6 +4865,28 @@ export interface components {
                 durationMs: number;
                 /** @description Estimate of the median duration of the same runs, had they not balanced their shards. */
                 durationWithoutBalancingMs: number;
+                /** @description How the tests split between the shards, the first shard first: the median time the tests of each take in milliseconds, on a machine of the usual speed. One of the two splits is an estimate. Covers the runs of as many shards as the latest one. Empty until Argos analyzes one of the runs for it. */
+                shards: {
+                    /** @description With the tests Argos gives the shard. */
+                    balancedMs: number;
+                    /** @description With the tests the runner gives it on its own. */
+                    unbalancedMs: number;
+                }[];
+            } | null;
+            /** @description The runs of several shards that didn't balance and could be estimated with balancing. Null when there is none. */
+            unbalancedRuns: {
+                count: number;
+                /** @description Median duration of the runs. */
+                durationMs: number;
+                /** @description Estimate of the median duration of the same runs, had they balanced their shards. */
+                durationWithBalancingMs: number;
+                /** @description How the tests split between the shards, the first shard first: the median time the tests of each take in milliseconds, on a machine of the usual speed. One of the two splits is an estimate. Covers the runs of as many shards as the latest one. Empty until Argos analyzes one of the runs for it. */
+                shards: {
+                    /** @description With the tests Argos gives the shard. */
+                    balancedMs: number;
+                    /** @description With the tests the runner gives it on its own. */
+                    unbalancedMs: number;
+                }[];
             } | null;
             /** @description The runs measured before `balancedSince`, to check the estimate against. Null when there is none in the 30 days. */
             runsBeforeBalancing: {
@@ -4557,7 +4896,7 @@ export interface components {
             } | null;
             /** @description Estimate of the time balancing saved since the first of the month, in `timeZone`, in milliseconds. Negative when it cost time. */
             savedThisMonthMs: number;
-            /** @description Estimate of the time balancing would have saved the runs of several shards that didn't balance, at best, in milliseconds. Negative when it would have cost time. */
+            /** @description Estimate of the time balancing would have saved the runs of several shards that didn't balance, in milliseconds. Negative when it would have cost time. */
             potentialSavingMs: number;
             /** @description The runs `potentialSavingMs` covers. */
             potentialSavingRunCount: number;
@@ -4573,7 +4912,7 @@ export interface components {
                 durationMs: number | null;
                 /** @description Estimate of the same median, had no run balanced its shards. Null when no run could be estimated. */
                 durationWithoutBalancingMs: number | null;
-                /** @description Estimate of the same median, had every run balanced its shards, at best. Null when no run could be estimated. */
+                /** @description Estimate of the same median, had every run balanced its shards. Null when no run could be estimated. */
                 durationWithBalancingMs: number | null;
             }[];
         };
@@ -4608,7 +4947,7 @@ export interface components {
             fastestShardMs: number | null;
             /** @description `on` when every shard ran the tests Argos gave it, `off` when the runner split the tests itself, `mixed` when only some shards balanced. Null until Argos read every shard's report. */
             balancing: ("on" | "off" | "mixed") | null;
-            /** @description Estimate of the time balancing saved the run, or would have saved it when `balancing` is `off`, at best, in milliseconds. Negative when it cost time. Add it to the `durationMs` of an `on` run for its duration without balancing, subtract it from that of an `off` run for its duration balanced. Null for a run of one shard, a `mixed` one, one whose shards left out tests or ran some twice, or a runner Argos doesn't balance. */
+            /** @description Estimate of the time balancing saved the run, or would have saved it when `balancing` is `off`, in milliseconds. Negative when it cost time. Add it to the `durationMs` of an `on` run for its duration without balancing, subtract it from that of an `off` run for its duration balanced. Null for a run of one shard, a `mixed` one, one whose shards left out tests or ran some twice, one whose tests ran in no other run, or a runner Argos doesn't balance. */
             balancingSavingMs: number | null;
             /** @description Tests that several shards ran, leaving out Playwright setup projects, which run on every shard. Null until Argos read every shard's report. */
             duplicateTestCount: number | null;
@@ -8457,7 +8796,7 @@ export interface operations {
                     skipped?: boolean | null;
                     /** @description Whether the build has been created in a merge queue */
                     mergeQueue?: boolean | null;
-                    /** @description Pull request numbers aggregated by the merge queue build. Requires `mergeQueue` to be `true`. */
+                    /** @description Pull request numbers aggregated by the merge queue build. Requires `mergeQueue` to be `true` and a project linked to a GitHub repository. */
                     mergeQueuePrNumbers?: number[] | null;
                     /**
                      * @description Indicates whether this build contains only a subset of screenshots.
@@ -8520,7 +8859,7 @@ export interface operations {
                     skipped?: boolean | null;
                     /** @description Whether the build has been created in a merge queue */
                     mergeQueue?: boolean | null;
-                    /** @description Pull request numbers aggregated by the merge queue build. Requires `mergeQueue` to be `true`. */
+                    /** @description Pull request numbers aggregated by the merge queue build. Requires `mergeQueue` to be `true` and a project linked to a GitHub repository. */
                     mergeQueuePrNumbers?: number[] | null;
                     /**
                      * @description Indicates whether this build contains only a subset of screenshots.
@@ -11458,11 +11797,15 @@ export interface operations {
                 perPage?: string;
                 /** @description Page number */
                 page?: string;
+                /** @description Only return the builds of this exact branch. To list the builds of a pull request, pass its head branch. */
                 head?: string;
+                /** @description Only return the builds whose head commit is this full SHA: the head commit of the pull request, or the commit of the build outside a pull request. */
                 headSha?: components["schemas"]["GitCommitSha"];
                 /** @description Search builds by name, branch (substring) or commit (prefix). */
                 search?: string;
-                /** @description Only return the latest builds created, unique by name and commit. */
+                /** @description Only return the builds whose pull request was opened by this GitHub login (case-sensitive). Builds without a GitHub pull request are left out. */
+                author?: string;
+                /** @description Only return the latest build of each name, among the builds the other filters match. */
                 distinctName?: string;
             };
             header?: never;
@@ -11564,7 +11907,7 @@ export interface operations {
                         events: components["schemas"]["Event"][];
                         /** @description Pass it as `cursor` to read the next events. */
                         cursor: string;
-                        /** @description Whether events after the given cursor were deleted before being read. */
+                        /** @description Whether events after the given cursor were skipped, because they were deleted before being read or are older than `maxAgeMs`. */
                         truncated: boolean;
                         /** @description Whether more events are ready to be read now. */
                         hasMore: boolean;
@@ -11638,7 +11981,82 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Build"];
+                    "application/json": components["schemas"]["BuildDetail"];
+                };
+            };
+            /** @description Invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBuildSummary: {
+        parameters: {
+            query?: {
+                /** @description Number of groups per page (max 50) */
+                perPage?: string;
+                /** @description Page number */
+                page?: string;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                project: string;
+                /** @description The build number */
+                buildNumber: components["schemas"]["BuildNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary of the build */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildSummary"];
                 };
             };
             /** @description Invalid parameters */
