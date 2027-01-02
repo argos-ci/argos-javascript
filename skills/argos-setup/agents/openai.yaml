@@ -1,0 +1,4 @@
+interface:
+  display_name: "Argos Setup"
+  short_description: "Set up Argos in a repository, end to end"
+  default_prompt: "Use $argos-setup to set up Argos visual testing in this repository."
