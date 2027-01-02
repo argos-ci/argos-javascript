@@ -15,7 +15,7 @@ This example showcases Argos Visual Testing running on [Travis](https://www.trav
 
 ## Setup
 
-- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project token](https://argos-ci.com/docs/learn/account-and-access/project-tokens).
+- [Create a project in Argos](https://app.argos-ci.com/new) and copy its [project API key](https://argos-ci.com/docs/learn/account-and-access/project-api-keys).
 - Add it as an `ARGOS_TOKEN` [encrypted environment variable on Travis CI](https://docs.travis-ci.com/user/environment-variables/#defining-encrypted-variables-in-travisyml).
 - Replace the placeholder comment in `.travis.yml` with the steps that save your screenshots to `./screenshots`.
 

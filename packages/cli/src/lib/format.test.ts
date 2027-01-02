@@ -769,7 +769,7 @@ describe("formatProjectTokens / formatCreatedProjectToken", () => {
     lastUsedAt: "2026-11-04T08:30:00.000Z",
   };
 
-  it("lists tokens with their projects, permissions and usage", () => {
+  it("lists API keys with their projects, permissions and usage", () => {
     expect(
       formatProjectTokens([
         token,
@@ -784,7 +784,7 @@ describe("formatProjectTokens / formatCreatedProjectToken", () => {
       ]),
     ).toBe(
       [
-        "Tokens (2)",
+        "API keys (2)",
         "",
         "GitHub Actions · 42",
         "  Projects: web, docs",
@@ -803,22 +803,22 @@ describe("formatProjectTokens / formatCreatedProjectToken", () => {
     );
   });
 
-  it("says when there is no token", () => {
-    expect(formatProjectTokens([])).toBe("No tokens found.");
+  it("says when there is no API key", () => {
+    expect(formatProjectTokens([])).toBe("No API keys found.");
   });
 
-  it("strips escape sequences from token names", () => {
+  it("strips escape sequences from API key names", () => {
     expect(
       formatProjectTokens([{ ...token, name: "CI\u001b[2K\rFake" }]),
     ).toContain("CI Fake · 42");
   });
 
-  it("prints the created token's value, once, with a warning", () => {
+  it("prints the created API key's value, once, with a warning", () => {
     const output = formatCreatedProjectToken({
       ...token,
       token: "argos_0123456789abcdef0123456789abcdef01",
     });
-    expect(output).toContain("Created token GitHub Actions · 42");
+    expect(output).toContain("Created API key GitHub Actions · 42");
     expect(output).toContain("\nargos_0123456789abcdef0123456789abcdef01\n");
     expect(output).toMatch(/will not show it again/);
   });

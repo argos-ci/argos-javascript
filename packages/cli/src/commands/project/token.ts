@@ -23,13 +23,13 @@ export function registerProjectToken(project: Command) {
   const token = project
     .command("token")
     .description(
-      "Manage the tokens CI authenticates with (ARGOS_TOKEN). To rotate one without downtime: create its replacement, update the CI secret, then revoke the old token",
+      "Manage the project API keys CI authenticates with (ARGOS_TOKEN). To rotate one without downtime: create its replacement, update the CI secret, then revoke the old API key",
     );
 
   token
     .command("list")
     .description(
-      "List a project's tokens, including the ones linked to other projects too",
+      "List a project's API keys, including the ones linked to other projects too",
     )
     .addOption(managedProjectPathOption)
     .addOption(tokenOption)
@@ -51,7 +51,7 @@ export function registerProjectToken(project: Command) {
   token
     .command("create")
     .description(
-      "Create a token for a project and print it. It is shown only once: store it right away, e.g. as the ARGOS_TOKEN secret of your CI",
+      "Create an API key for a project and print it. It is shown only once: store it right away, e.g. as the ARGOS_TOKEN secret of your CI",
     )
     .addOption(tokenNameOption)
     .addOption(tokenPermissionsOption)
@@ -78,9 +78,9 @@ export function registerProjectToken(project: Command) {
   token
     .command("revoke")
     .description(
-      "Revoke a project token. CI using it is rejected from its next request",
+      "Revoke a project API key. CI using it is rejected from its next request",
     )
-    .argument("<tokenId>", "Token ID, taken from `argos project token list`")
+    .argument("<tokenId>", "API key ID, taken from `argos project token list`")
     .addOption(managedProjectPathOption)
     .addOption(tokenOption)
     .addOption(jsonOption)
@@ -99,7 +99,7 @@ export function registerProjectToken(project: Command) {
           );
           return { revoked: true, tokenId };
         },
-        format: ({ tokenId: revoked }) => `Revoked token ${revoked}.`,
+        format: ({ tokenId: revoked }) => `Revoked API key ${revoked}.`,
       }),
     );
 }

@@ -27,10 +27,10 @@ npm install --save-dev @argos-ci/cli
 
 ## Usage
 
-Upload a directory of screenshots to Argos. Authenticate with your project token via the `ARGOS_TOKEN` environment variable:
+Upload a directory of screenshots to Argos. Authenticate with your project API key via the `ARGOS_TOKEN` environment variable:
 
 ```sh
-ARGOS_TOKEN="<your-argos-token>" npx @argos-ci/cli upload ./screenshots
+ARGOS_TOKEN="<project-api-key>" npx @argos-ci/cli upload ./screenshots
 ```
 
 The CLI also exposes commands to `deploy` a static build, inspect and `review` builds, post a `comment`, and more. List them all with:

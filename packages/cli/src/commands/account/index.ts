@@ -12,7 +12,7 @@ export function accountCommand(program: Command) {
   const account = program
     .command("account")
     .description(
-      "Inspect an account's plan, usage and a team's audit log, and manage its project tokens and a team's members, invites, and email domains",
+      "Inspect an account's plan, usage and a team's audit log, and manage its project API keys and a team's members, invites, and email domains",
     );
   registerAccountGet(account);
   registerAccountTestMinutes(account);

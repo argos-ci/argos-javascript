@@ -318,7 +318,7 @@ describe("getTestDurations", () => {
       reason: "without a token",
       stub: () => {},
       params: { token: undefined },
-      message: "Missing Argos project token.",
+      message: "Missing Argos project API key.",
     },
   ])(
     "can't get durations, as on every shard, $reason",

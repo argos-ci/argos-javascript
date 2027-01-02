@@ -16,7 +16,7 @@ export const OAUTH_CLIENT_ID = "argos-cli";
 /**
  * Scopes requested by `argos login`, covering the CLI's user actions (identity,
  * projects, reviews, comments, media, team administration). Build upload keeps
- * using a project token.
+ * using a project API key.
  *
  * Every scope a CLI command needs has to be listed here: the consent screen
  * only offers what the client asks for, so a missing entry is not something the

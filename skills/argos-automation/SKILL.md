@@ -40,7 +40,7 @@ worked examples are in
   are refused.
 - Reading (list, get, runs, targets) needs the `projects:read` scope. Every
   change, tests included, needs `projects:write`. With the CLI, load the
-  **argos-cli** skill for its tokens and for an `Insufficient scope` error.
+  **argos-cli** skill for its API keys and for an `Insufficient scope` error.
 
 ## Tools
 

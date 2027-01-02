@@ -9,9 +9,9 @@ const TEST_ID_DESCRIPTION =
   "Snapshot test ID, taken from a diff's `test.id` (see `argos build snapshots`)";
 
 /**
- * Register `test resolve`. Acts as a user, so it needs a personal access
- * token, and the project comes from `--project` or `ARGOS_PROJECT` since a test
- * id does not carry the account slug.
+ * Register `test resolve`. Acts as a user, so it needs a personal API
+ * key, and the project comes from `--project` or `ARGOS_PROJECT` since a test id
+ * does not carry the account slug.
  */
 export function registerTestResolve(test: Command) {
   test

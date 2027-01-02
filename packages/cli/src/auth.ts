@@ -15,7 +15,7 @@ function getConfigPaths() {
 
 type Config = {
   /**
-   * Legacy long-lived personal access token from a pre-OAuth `argos login`.
+   * Legacy long-lived personal API key from a pre-OAuth `argos login`.
    * Still honored so existing installs keep working until the next login.
    */
   token?: string;
@@ -128,7 +128,7 @@ export async function saveOAuthTokens(tokens: OAuthTokenSet): Promise<void> {
 /**
  * Return a valid access token for API calls, or `undefined` when not logged in.
  * Transparently refreshes (and persists) an expired OAuth access token, and
- * falls back to a legacy personal access token when present.
+ * falls back to a legacy personal API key when present.
  */
 export async function getAccessToken(): Promise<string | undefined> {
   const config = await readConfig();
@@ -144,7 +144,7 @@ export async function getAccessToken(): Promise<string | undefined> {
       await saveOAuthTokens(tokens);
       return tokens.accessToken;
     } catch (err) {
-      // A still-valid legacy personal access token is a usable fallback when
+      // A still-valid legacy personal API key is a usable fallback when
       // the OAuth refresh cannot complete.
       if (config.token) {
         return config.token;

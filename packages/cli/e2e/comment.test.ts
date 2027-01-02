@@ -15,7 +15,7 @@ const baseEnv: NodeJS.ProcessEnv = {
   ARGOS_TOKEN: getRequiredEnv("ARGOS_TOKEN"),
 };
 
-/** Run a comment command authenticated with the user access token. */
+/** Run a comment command authenticated with the personal API key. */
 function runAs(args: string[]) {
   return run([...args, "--token", userAccessToken, "--json"], baseEnv);
 }

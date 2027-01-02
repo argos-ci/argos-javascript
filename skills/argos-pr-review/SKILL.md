@@ -20,12 +20,12 @@ and code diff _first_, then use Argos to confirm the rendered result matches.
 
 ## Tooling & auth
 
-Drive Argos through the `argos` CLI — load the **argos-cli** skill for the token
-model and flags. In short: `build summary` / `build snapshots` need a project token
-(`ARGOS_TOKEN`/`--token`); submitting a review or comment needs a **personal
-access token** (`--token` / `argos login`). Always use `--json` when parsing, and
-never print token values. If no PAT is available, give the user your conclusion
-and evidence instead of posting — the CLI can't submit the review.
+Drive Argos through the `argos` CLI — load the **argos-cli** skill for
+authentication and flags. In short: `build summary` / `build snapshots` need a
+project API key (`ARGOS_TOKEN`/`--token`); submitting a review or comment needs a
+**personal API key** (`--token`) or `argos login`. Always use `--json` when
+parsing, and never print API keys or tokens. If neither is available, give the
+user your conclusion and evidence instead of posting — the CLI can't submit the review.
 
 ## Workflow
 
@@ -84,7 +84,7 @@ and evidence instead of posting — the CLI can't submit the review.
    what's wrong and how to fix it, anchored to that snapshot:
 
    ```bash
-   argos comment create <ref> --token <pat> --diff <screenshotDiffId> \
+   argos comment create <ref> --token <personal-api-key> --diff <screenshotDiffId> \
      --body "Loader still visible — capture runs before data loads. Wait for settled content (or mark the loader aria-busy)."
    ```
 
@@ -97,13 +97,13 @@ and evidence instead of posting — the CLI can't submit the review.
    - Use `--draft` to bundle comments into your pending review, then submit them
      together in the next step.
 
-5. **Submit the review** (or report if no PAT is available):
-   - Approve: `argos review create <ref> --token <pat> --event approve`
-   - Request changes: `argos review create <ref> --token <pat> --event reject --body "<summary>"`
+5. **Submit the review** (or report if no personal API key is available):
+   - Approve: `argos review create <ref> --token <personal-api-key> --event approve`
+   - Request changes: `argos review create <ref> --token <personal-api-key> --event reject --body "<summary>"`
    - Neutral note only: `--event comment --body "<summary>"`
    - Add `--project owner/project` for build-number refs (not URLs).
    - Silence a **confirmed recurring** flake so it stops blocking future builds:
-     `argos change ignore <changeId> --token <pat> --project owner/project`
+     `argos change ignore <changeId> --token <personal-api-key> --project owner/project`
      (reverse with `change unignore`). Only ignore flakes the metrics confirm —
      never to bypass a real diff; prefer a code fix
      ([references/flaky-fixes.md](references/flaky-fixes.md)) when one exists.

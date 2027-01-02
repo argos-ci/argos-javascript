@@ -77,8 +77,8 @@ export function registerMediaUpdate(media: Command) {
         );
         output(result, options, formatMedia);
       } catch (error) {
-        // A project token can edit its own project's media, so the
-        // personal-access-token hint would point at the wrong problem.
+        // A project API key can edit its own project's media, so the
+        // personal API key hint would point at the wrong problem.
         handleCliError(error, "project");
       }
     });

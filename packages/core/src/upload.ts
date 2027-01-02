@@ -83,13 +83,13 @@ export interface UploadParameters {
   branch?: string;
 
   /**
-   * Argos project token.
+   * Argos project API key.
    */
   token?: string;
 
   /**
    * Argos project slug (`account/project`).
-   * Required when the token is linked to several projects. Also used to
+   * Required when the API key is linked to several projects. Also used to
    * disambiguate tokenless authentication when multiple Argos projects are
    * linked to the same repository.
    * @default process.env.ARGOS_PROJECT
@@ -308,7 +308,7 @@ export async function upload(params: UploadParameters): Promise<{
     };
   });
 
-  // Only sent when set: a token linked to a single project needs no more, and
+  // Only sent when set: an API key linked to a single project needs no more, and
   // one linked to several is rejected without it.
   const project = config.project ?? undefined;
 

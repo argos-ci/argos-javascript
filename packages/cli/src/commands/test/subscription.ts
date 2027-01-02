@@ -11,7 +11,7 @@ type NotificationSubscription =
 
 /**
  * Register `test subscribe` / `test unsubscribe`. Both act as a user, so they
- * need a personal access token, and the project comes from `--project` or
+ * need a personal API key, and the project comes from `--project` or
  * `ARGOS_PROJECT` since a test id does not carry the account slug.
  */
 function defineTestSubscription(opts: {

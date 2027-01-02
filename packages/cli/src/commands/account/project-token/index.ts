@@ -19,13 +19,13 @@ export function registerAccountProjectToken(account: Command) {
   const projectToken = account
     .command("project-token")
     .description(
-      "Manage every project token of an account, including the ones linked to several projects. Requires administrator access to the account",
+      "Manage every project API key of an account, including the ones linked to several projects. Requires administrator access to the account",
     );
 
   projectToken
     .command("list")
     .description(
-      "List an account's project tokens, whatever projects they are linked to",
+      "List an account's project API keys, whatever projects they are linked to",
     )
     .addOption(accountSlugOption)
     .addOption(tokenOption)
@@ -46,7 +46,7 @@ export function registerAccountProjectToken(account: Command) {
   projectToken
     .command("create")
     .description(
-      "Create a project token linked to one or more projects of the account and print it. It is shown only once: store it right away. CI using a token linked to several projects must set ARGOS_PROJECT",
+      "Create a project API key linked to one or more projects of the account and print it. It is shown only once: store it right away. CI using an API key linked to several projects must set ARGOS_PROJECT",
     )
     .addOption(
       new Option(
@@ -85,11 +85,11 @@ export function registerAccountProjectToken(account: Command) {
   projectToken
     .command("revoke")
     .description(
-      "Revoke a project token of the account. CI using it is rejected from its next request",
+      "Revoke a project API key of the account. CI using it is rejected from its next request",
     )
     .argument(
       "<tokenId>",
-      "Token ID, taken from `argos account project-token list`",
+      "API key ID, taken from `argos account project-token list`",
     )
     .addOption(accountSlugOption)
     .addOption(tokenOption)
@@ -106,7 +106,7 @@ export function registerAccountProjectToken(account: Command) {
           );
           return { revoked: true, tokenId };
         },
-        format: ({ tokenId: revoked }) => `Revoked token ${revoked}.`,
+        format: ({ tokenId: revoked }) => `Revoked API key ${revoked}.`,
       }),
     );
 }
